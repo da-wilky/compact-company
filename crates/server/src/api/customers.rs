@@ -47,6 +47,10 @@ pub struct CustomerInput {
     /// removed. The first is the default unless one says otherwise.
     #[serde(default)]
     addresses: Vec<AddressInput>,
+    /// All of the customer's contact persons: one without an id is added, one left out is
+    /// removed.
+    #[serde(default)]
+    contacts: Vec<ContactInput>,
     email: Option<String>,
     language: Language,
     /// The business's currency when left out.
@@ -97,6 +101,48 @@ pub struct Address {
     is_default: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(rename_all = "snake_case")]
+pub enum Salutation {
+    Mr,
+    Ms,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ContactInput {
+    /// An existing contact person of this customer; a new one when left out.
+    id: Option<i64>,
+    salutation: Option<Salutation>,
+    /// An academic title such as Dr.
+    title: Option<String>,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    /// What they do for the customer, e.g. Buchhaltung.
+    role: Option<String>,
+    email: Option<String>,
+    phone: Option<String>,
+    mobile: Option<String>,
+    note: Option<String>,
+}
+
+/// A person to talk to at the customer.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+#[schema(as = CustomerContact)]
+pub struct Contact {
+    id: i64,
+    salutation: Option<Salutation>,
+    title: Option<String>,
+    first_name: Option<String>,
+    last_name: String,
+    role: Option<String>,
+    email: Option<String>,
+    phone: Option<String>,
+    mobile: Option<String>,
+    note: Option<String>,
+}
+
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Customer {
     id: i64,
@@ -115,6 +161,9 @@ pub struct CustomerFields {
     /// The default first, then in the order they were added.
     #[sqlx(skip)]
     addresses: Vec<Address>,
+    /// In the order they were added.
+    #[sqlx(skip)]
+    contacts: Vec<Contact>,
     email: Option<String>,
     language: Language,
     currency: String,
@@ -150,6 +199,7 @@ pub async fn list_customers(
             .await?;
     for customer in &mut customers {
         customer.fields.addresses = addresses(&mut db, customer.id).await?;
+        customer.fields.contacts = contacts(&mut db, customer.id).await?;
     }
     Ok(Json(customers))
 }
@@ -171,11 +221,16 @@ pub async fn create_customer(
     auth: Auth<OwnerOnly>,
     Json(input): Json<CustomerInput>,
 ) -> Result<Json<Customer>, ApiError> {
-    let (fields, addresses) = validate(&app, input).await?;
+    let (fields, addresses, contacts) = validate(&app, input).await?;
     let mut check = Check::default();
     for (i, address) in addresses.iter().enumerate() {
         if address.id.is_some() {
             check.fail(&format!("addresses.{i}.id"), FieldError::InvalidFormat);
+        }
+    }
+    for (i, contact) in contacts.iter().enumerate() {
+        if contact.id.is_some() {
+            check.fail(&format!("contacts.{i}.id"), FieldError::InvalidFormat);
         }
     }
     check.done()?;
@@ -206,6 +261,7 @@ pub async fn create_customer(
     .fetch_one(&mut *tx)
     .await?;
     save_addresses(&mut tx, id, addresses).await?;
+    save_contacts(&mut tx, id, contacts).await?;
     let customer = find(&mut tx, id).await?;
     audit::record(
         &mut tx,
@@ -229,7 +285,7 @@ pub async fn put_customer(
     Path(id): Path<i64>,
     Json(input): Json<CustomerInput>,
 ) -> Result<Json<Customer>, ApiError> {
-    let (fields, addresses) = validate(&app, input).await?;
+    let (fields, addresses, contacts) = validate(&app, input).await?;
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     let before = find(&mut tx, id).await?;
     // project rates are in the customer's currency and would silently change meaning
@@ -249,6 +305,14 @@ pub async fn put_customer(
             .is_some_and(|a| !before.fields.addresses.iter().any(|b| b.id == a))
         {
             check.fail(&format!("addresses.{i}.id"), FieldError::InvalidFormat);
+        }
+    }
+    for (i, contact) in contacts.iter().enumerate() {
+        if contact
+            .id
+            .is_some_and(|c| !before.fields.contacts.iter().any(|b| b.id == c))
+        {
+            check.fail(&format!("contacts.{i}.id"), FieldError::InvalidFormat);
         }
     }
     check.done()?;
@@ -278,6 +342,18 @@ pub async fn put_customer(
         remove_address(&mut tx, gone.id).await?;
     }
     save_addresses(&mut tx, id, addresses).await?;
+    for gone in before
+        .fields
+        .contacts
+        .iter()
+        .filter(|b| !contacts.iter().any(|c| c.id == Some(b.id)))
+    {
+        sqlx::query("DELETE FROM customer_contact WHERE id = ?")
+            .bind(gone.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    save_contacts(&mut tx, id, contacts).await?;
     let customer = find(&mut tx, id).await?;
     if let Some((old, new)) = audit::changes(&before.fields, &customer.fields) {
         audit::record(
@@ -301,7 +377,72 @@ pub async fn find(db: &mut SqliteConnection, id: i64) -> Result<Customer, ApiErr
         .await?
         .ok_or(ApiError::new(ErrorCode::NotFound))?;
     customer.fields.addresses = addresses(db, id).await?;
+    customer.fields.contacts = contacts(db, id).await?;
     Ok(customer)
+}
+
+async fn contacts(db: &mut SqliteConnection, customer: i64) -> Result<Vec<Contact>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id, salutation, title, first_name, last_name, role, email, phone, mobile, note
+         FROM customer_contact WHERE customer_id = ? ORDER BY id",
+    )
+    .bind(customer)
+    .fetch_all(db)
+    .await
+}
+
+async fn save_contacts(
+    tx: &mut SqliteConnection,
+    customer: i64,
+    contacts: Vec<ContactFields>,
+) -> Result<(), sqlx::Error> {
+    for c in contacts {
+        let query = match c.id {
+            Some(id) => sqlx::query(
+                "UPDATE customer_contact SET salutation = ?, title = ?, first_name = ?,
+                 last_name = ?, role = ?, email = ?, phone = ?, mobile = ?, note = ?
+                 WHERE id = ? AND customer_id = ?",
+            )
+            .bind(c.salutation)
+            .bind(c.title)
+            .bind(c.first_name)
+            .bind(c.last_name)
+            .bind(c.role)
+            .bind(c.email)
+            .bind(c.phone)
+            .bind(c.mobile)
+            .bind(c.note)
+            .bind(id),
+            None => sqlx::query(
+                "INSERT INTO customer_contact (salutation, title, first_name, last_name, role,
+                 email, phone, mobile, note, customer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(c.salutation)
+            .bind(c.title)
+            .bind(c.first_name)
+            .bind(c.last_name)
+            .bind(c.role)
+            .bind(c.email)
+            .bind(c.phone)
+            .bind(c.mobile)
+            .bind(c.note),
+        };
+        query.bind(customer).execute(&mut *tx).await?;
+    }
+    Ok(())
+}
+
+struct ContactFields {
+    id: Option<i64>,
+    salutation: Option<Salutation>,
+    title: Option<String>,
+    first_name: Option<String>,
+    last_name: String,
+    role: Option<String>,
+    email: Option<String>,
+    phone: Option<String>,
+    mobile: Option<String>,
+    note: Option<String>,
 }
 
 async fn addresses(db: &mut SqliteConnection, customer: i64) -> Result<Vec<Address>, sqlx::Error> {
@@ -404,7 +545,7 @@ fn checked_email(check: &mut Check, key: &str, value: Option<String>) -> Option<
 async fn validate(
     app: &App,
     input: CustomerInput,
-) -> Result<(CustomerFields, Vec<AddressFields>), ApiError> {
+) -> Result<(CustomerFields, Vec<AddressFields>, Vec<ContactFields>), ApiError> {
     let mut check = Check::default();
     let currency = match input.currency {
         Some(currency) => currency,
@@ -453,9 +594,37 @@ async fn validate(
             }
         })
         .collect();
+    if input.contacts.len() > 100 {
+        check.fail("contacts", FieldError::InvalidFormat);
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    let contacts = input
+        .contacts
+        .into_iter()
+        .enumerate()
+        .map(|(i, c)| {
+            if c.id.is_some_and(|id| !ids.insert(id)) {
+                check.fail(&format!("contacts.{i}.id"), FieldError::InvalidFormat);
+            }
+            let key = |field: &str| format!("contacts.{i}.{field}");
+            ContactFields {
+                id: c.id,
+                salutation: c.salutation,
+                title: check.text(&key("title"), c.title, 50),
+                first_name: check.text(&key("first_name"), c.first_name, 100),
+                last_name: check.required(&key("last_name"), c.last_name, 100),
+                role: check.text(&key("role"), c.role, 100),
+                email: checked_email(&mut check, &key("email"), c.email),
+                phone: check.text(&key("phone"), c.phone, 50),
+                mobile: check.text(&key("mobile"), c.mobile, 50),
+                note: check.text(&key("note"), c.note, 2000),
+            }
+        })
+        .collect();
     let fields = CustomerFields {
         name: check.required("name", input.name, 200),
         addresses: Vec::new(),
+        contacts: Vec::new(),
         email,
         language: input.language,
         currency,
@@ -469,5 +638,5 @@ async fn validate(
         archived: input.archived,
     };
     check.done()?;
-    Ok((fields, addresses))
+    Ok((fields, addresses, contacts))
 }

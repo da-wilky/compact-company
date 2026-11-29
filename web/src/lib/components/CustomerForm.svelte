@@ -35,6 +35,19 @@
 	function makeDefault(i: number) {
 		addresses.forEach((a, j) => (a.is_default = i === j));
 	}
+	type EditContact = Omit<Schemas['ContactInput'], 'id'> & { id?: number };
+	let contacts = $state<EditContact[]>(initial?.contacts.map((c) => ({ ...c })) ?? []);
+	const blankContact = (): EditContact => ({
+		salutation: null,
+		title: '',
+		first_name: '',
+		last_name: '',
+		role: '',
+		email: '',
+		phone: '',
+		mobile: '',
+		note: ''
+	});
 	let email = $state(initial?.email ?? '');
 	let language = $state<Schemas['Language']>(initial?.language ?? 'de');
 	let currency = $state(initial?.currency ?? '');
@@ -61,6 +74,7 @@
 		const body: Schemas['CustomerInput'] = {
 			name,
 			addresses,
+			contacts,
 			email,
 			language,
 			currency,
@@ -89,7 +103,7 @@
 	<fieldset class="wide">
 		<legend>{t('customers.addresses')}</legend>
 		{#each addresses as address, i (address)}
-			<div class="address">
+			<div class="entry">
 				<div class="wide row">
 					<label class="row">
 						<input type="radio" name="default-address" checked={address.is_default} onchange={() => makeDefault(i)} />
@@ -140,6 +154,59 @@
 		<div>
 			<button type="button" class="ghost" onclick={() => addresses.push(blank(false))}>
 				<Icon name="plus" size={18} />{t('customers.add_address')}
+			</button>
+		</div>
+	</fieldset>
+	<fieldset class="wide">
+		<legend>{t('customers.contacts')}</legend>
+		{#each contacts as contact, i (contact)}
+			{@const field = (key: string) => error?.fields?.[`contacts.${i}.${key}`]}
+			<div class="entry">
+				<div class="wide row">
+					<Field label={t('customers.salutation')}>
+						<select bind:value={contact.salutation}>
+							<option value={null}>{t('customers.salutation.none')}</option>
+							<option value="ms">{t('customers.salutation.ms')}</option>
+							<option value="mr">{t('customers.salutation.mr')}</option>
+						</select>
+					</Field>
+					<button type="button" class="ghost icon" aria-label={t('app.remove')} onclick={() => contacts.splice(i, 1)}>
+						<Icon name="close" size={18} />
+					</button>
+				</div>
+				<Field label={t('customers.contact_title')} error={field('title')}>
+					<input bind:value={contact.title} autocomplete="off" />
+				</Field>
+				<Field label={t('customers.first_name')} error={field('first_name')}>
+					<input bind:value={contact.first_name} autocomplete="off" />
+				</Field>
+				<Field label={t('customers.last_name')} error={field('last_name')}>
+					<input bind:value={contact.last_name} autocomplete="off" />
+				</Field>
+				<Field label={t('customers.role')} error={field('role')}>
+					<input bind:value={contact.role} />
+				</Field>
+				<div class="wide">
+					<Field label={t('customers.email')} error={field('email')}>
+						<input type="email" bind:value={contact.email} autocomplete="off" />
+					</Field>
+				</div>
+				<Field label={t('customers.phone')} error={field('phone')}>
+					<input type="tel" bind:value={contact.phone} autocomplete="off" />
+				</Field>
+				<Field label={t('customers.mobile')} error={field('mobile')}>
+					<input type="tel" bind:value={contact.mobile} autocomplete="off" />
+				</Field>
+				<div class="wide">
+					<Field label={t('customers.note')} error={field('note')}>
+						<textarea rows="2" bind:value={contact.note}></textarea>
+					</Field>
+				</div>
+			</div>
+		{/each}
+		<div>
+			<button type="button" class="ghost" onclick={() => contacts.push(blankContact())}>
+				<Icon name="plus" size={18} />{t('customers.add_contact')}
 			</button>
 		</div>
 	</fieldset>
@@ -200,7 +267,7 @@
 		margin-bottom: 0.5rem;
 		font-weight: 600;
 	}
-	.address {
+	.entry {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 		gap: 1rem 1.25rem;
@@ -208,7 +275,7 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
-	.address > .row {
+	.entry > .row {
 		justify-content: space-between;
 	}
 </style>

@@ -38,14 +38,18 @@ _Avoid_: History, changelog
 
 **Customer** (de: Kunde):
 A person or organization that work is done for and documents go to.
-_Avoid_: Client, contact, account
+_Avoid_: Client, account
 
 **Customer number** (de: Kundennummer):
 The permanent, never-reused identifier of a customer (e.g. `K-001`), assigned when the customer is created.
 
 **Billing address** (de: Rechnungsadresse):
 One of a customer's postal addresses a document is addressed to, under the customer's name, with an optional email it is sent to; one is the default, and a draft may pick another.
-_Avoid_: Invoice address, contact
+_Avoid_: Invoice address
+
+**Contact person** (de: Ansprechpartner):
+A person to talk to at a customer, with their role, email and phone numbers; documents still go to the customer, and sending offers a contact person's email.
+_Avoid_: Contact (alone), recipient
 
 **Supplier** (de: Lieferant):
 A person or organization the business buys from; receipts come from suppliers.

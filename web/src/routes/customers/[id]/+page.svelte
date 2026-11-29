@@ -7,6 +7,7 @@
 	import ProjectForm from '#lib/components/ProjectForm.svelte';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { addressLines } from '#lib/addresses.ts';
+	import { contactName } from '#lib/contacts.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { namePage } from '#lib/title.svelte.ts';
@@ -122,6 +123,15 @@
 						{address.label ?? t('customers.billing_address')}{#if address.is_default && customer.addresses.length > 1}{` (${t('customers.default_address')})`}{/if}
 					</dt>
 					<dd class="pre">{[customer.name, addressLines(address), address.email].filter(Boolean).join('\n')}</dd>
+				{/each}
+				{#each customer.contacts as contact (contact.id)}
+					<dt>{contact.role ?? t('customers.contacts')}</dt>
+					<dd class="pre">
+						{contactName(contact)}
+						{#if contact.email}<br /><a href={`mailto:${contact.email}`}>{contact.email}</a>{/if}
+						{#each [contact.phone, contact.mobile].filter(Boolean) as number (number)}<br /><a href={`tel:${number}`}>{number}</a>{/each}
+						{#if contact.note}<br /><small class="muted">{contact.note}</small>{/if}
+					</dd>
 				{/each}
 				<dt>{t('customers.language')}</dt>
 				<dd>{t(`language.${customer.language}`)}</dd>

@@ -39,7 +39,7 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 ## Scope
 
 **Work**
-- Customers with permanent numbers, billing addresses, projects, archiving
+- Customers with permanent numbers, billing addresses, contact persons, projects, archiving
 - Hourly rates: customer default, project override, activity types with their own rate
 - Todos per project: list and board over one shared status list, priority, due date, assignee, comments
 - Timers on a project or todo, several running per user; manual entries; week view

@@ -286,6 +286,10 @@ try {
 			{ street: 'Brotgasse 3', postcode: '12345', city: 'Musterstadt' },
 			{ label: 'Steuerbüro', street: 'c/o Steuerbüro Lind\nAm Ring 4', postcode: '12345', city: 'Musterstadt', email: 'krume@lind.example' }
 		],
+		contacts: [
+			{ salutation: 'ms', first_name: 'Erika', last_name: 'Krume', role: 'Inhaberin', email: 'erika@krume.example', phone: '+49 341 123456' },
+			{ last_name: 'Lind', role: 'Buchhaltung', mobile: '+49 171 1234567', note: 'Dienstags erreichbar' }
+		],
 		hourly_rate: 8500
 	});
 	const zurich = await api('POST', '/api/customers', { name: 'Atelier Zürich', language: 'en', currency: 'CHF', hourly_rate: 12000 });

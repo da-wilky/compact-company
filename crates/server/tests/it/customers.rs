@@ -296,3 +296,73 @@ async fn a_draft_is_addressed_to_the_billing_address_it_picks_and_keeps_it_when_
         "invalid_format"
     );
 }
+
+#[tokio::test]
+async fn contact_persons_are_added_edited_and_removed_with_the_customer() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let created = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/customers",
+            json!({ "name": "Hofmann Logistik", "language": "de", "contacts": [
+                { "salutation": "ms", "title": "Dr.", "first_name": "Anna", "last_name": "Hofmann",
+                  "role": "Geschäftsführerin", "email": "anna@hofmann.example", "phone": "+49 341 1" },
+                { "last_name": "Lind", "role": "Buchhaltung" }
+            ] }),
+        )
+        .await;
+    let path = format!("/api/customers/{}", created["id"]);
+    let anna = &created["contacts"][0];
+    assert_eq!(anna["salutation"], "ms");
+    assert_eq!(anna["email"], "anna@hofmann.example");
+    assert_eq!(created["contacts"][1]["first_name"], Value::Null);
+
+    let edited = app
+        .ok(
+            &mut owner,
+            "PUT",
+            &path,
+            json!({ "name": "Hofmann Logistik", "language": "de", "contacts": [
+                { "id": anna["id"], "first_name": "Anna", "last_name": "Hofmann-Berg" }
+            ] }),
+        )
+        .await;
+    let contacts = edited["contacts"].as_array().unwrap();
+    assert_eq!(contacts.len(), 1);
+    assert_eq!(contacts[0]["id"], anna["id"]);
+    assert_eq!(contacts[0]["last_name"], "Hofmann-Berg");
+    assert_eq!(contacts[0]["email"], Value::Null);
+
+    let refused = app
+        .as_browser(
+            &mut owner,
+            "PUT",
+            &path,
+            json!({ "name": "Hofmann Logistik", "language": "de", "contacts": [
+                { "first_name": "Ohne" }, { "last_name": "X", "email": "kein-at" }
+            ] }),
+        )
+        .await;
+    let fields = &json(refused).await["fields"];
+    assert_eq!(fields["contacts.0.last_name"], "required");
+    assert_eq!(fields["contacts.1.email"], "invalid_format");
+
+    let other = app
+        .ok(&mut owner, "POST", "/api/customers", customer("Andere"))
+        .await;
+    let foreign = app
+        .as_browser(
+            &mut owner,
+            "PUT",
+            &format!("/api/customers/{}", other["id"]),
+            json!({ "name": "Andere", "language": "de",
+                    "contacts": [{ "id": anna["id"], "last_name": "Hofmann" }] }),
+        )
+        .await;
+    assert_eq!(
+        json(foreign).await["fields"]["contacts.0.id"],
+        "invalid_format"
+    );
+}

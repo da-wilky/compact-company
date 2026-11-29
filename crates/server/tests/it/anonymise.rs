@@ -31,6 +31,25 @@ async fn an_anonymised_year_keeps_later_figures_and_no_names() {
     let app = start(mirror_config(&url)).await;
     let mut owner = app.setup_owner().await;
     let customer = app.ready_to_issue(&mut owner).await;
+    let mut krume = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/customers/{customer}"),
+            json!({}),
+        )
+        .await;
+    for key in ["id", "number", "created_at"] {
+        krume.as_object_mut().unwrap().remove(key);
+    }
+    krume["contacts"] = json!([{ "first_name": "Erika", "last_name": "Krume" }]);
+    app.ok(
+        &mut owner,
+        "PUT",
+        &format!("/api/customers/{customer}"),
+        krume,
+    )
+    .await;
     let this_year = jiff::Zoned::now().year();
     let year = this_year - 11;
     app.ok(

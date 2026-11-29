@@ -5,6 +5,7 @@
 	import { api, call, clientError, type ApiError, type Schemas } from '#lib/api/index.ts';
 	import { accountLabel, moneyAccounts } from '#lib/accounts.ts';
 	import { addressSummary } from '#lib/addresses.ts';
+	import { contactName } from '#lib/contacts.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -337,6 +338,7 @@
 	let sendSubject = $state('');
 	let sendBody = $state('');
 	let sendError = $state<ApiError>();
+	let sendContacts = $state<Schemas['CustomerContact'][]>([]);
 
 	function openSend() {
 		sendTo = doc?.data.customer.email ?? '';
@@ -344,6 +346,11 @@
 		sendBody = '';
 		sendError = undefined;
 		sendOpen = true;
+		sendContacts = [];
+		if (customerId)
+			call(api.GET('/api/customers/{id}', { params: { path: { id: customerId } } })).then(
+				({ data }) => (sendContacts = data?.contacts.filter((c) => c.email) ?? [])
+			);
 		if (!snippets.length) call(api.GET('/api/snippets')).then(({ data }) => (snippets = data ?? []));
 	}
 
@@ -898,6 +905,12 @@
 		<Field label={t('documents.send_to')} error={sendError?.fields?.to}>
 			<input type="email" bind:value={sendTo} />
 		</Field>
+		{#if sendContacts.length}
+			<select class="snippet" aria-label={t('documents.send_to_contact')} onchange={(e) => { if (e.currentTarget.value) sendTo = e.currentTarget.value; e.currentTarget.value = ''; }}>
+				<option value="">{t('documents.send_to_contact')}</option>
+				{#each sendContacts as c (c.id)}<option value={c.email}>{[contactName(c), c.role].filter(Boolean).join(' · ')} &lt;{c.email}&gt;</option>{/each}
+			</select>
+		{/if}
 		<Field label={t('documents.send_subject')} error={sendError?.fields?.subject} note={t('documents.send_default')}>
 			<input bind:value={sendSubject} />
 		</Field>
