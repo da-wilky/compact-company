@@ -344,6 +344,10 @@ pub async fn anonymise_year(
         .bind(customer.id)
         .execute(&mut *tx)
         .await?;
+        sqlx::query("DELETE FROM customer_contact WHERE customer_id = ?")
+            .bind(customer.id)
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("UPDATE project SET name = printf(?, id) WHERE customer_id = ?")
             .bind(format!(
                 "{} %d ({label})",

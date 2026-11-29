@@ -7734,6 +7734,80 @@
         },
         "additionalProperties": false
       },
+      "ContactInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "An existing contact person of this customer; a new one when left out."
+          },
+          "last_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mobile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What they do for the customer, e.g. Buchhaltung."
+          },
+          "salutation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Salutation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An academic title such as Dr."
+          }
+        },
+        "additionalProperties": false
+      },
       "Customer": {
         "allOf": [
           {
@@ -7814,6 +7888,75 @@
           }
         }
       },
+      "CustomerContact": {
+        "type": "object",
+        "description": "A person to talk to at the customer.",
+        "required": [
+          "id",
+          "last_name"
+        ],
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salutation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Salutation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "CustomerData": {
         "type": "object",
         "required": [
@@ -7881,6 +8024,7 @@
         "required": [
           "name",
           "addresses",
+          "contacts",
           "language",
           "currency",
           "xrechnung",
@@ -7896,6 +8040,13 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerContact"
+            },
+            "description": "In the order they were added."
           },
           "currency": {
             "type": "string"
@@ -7958,6 +8109,13 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactInput"
+            },
+            "description": "All of the customer's contact persons: one without an id is added, one left out is\nremoved."
           },
           "currency": {
             "type": [
@@ -12006,6 +12164,13 @@
             "type": "string"
           }
         }
+      },
+      "Salutation": {
+        "type": "string",
+        "enum": [
+          "mr",
+          "ms"
+        ]
       },
       "ScheduleYear": {
         "type": "object",
