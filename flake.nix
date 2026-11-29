@@ -35,10 +35,10 @@
             ];
           };
           pname = "compact-company";
-          version = "0.1.0";
+          version = "0.2.0";
           web = pkgs.buildNpmPackage {
             pname = "compact-company-web";
-            version = "0.1.0";
+            version = "0.2.0";
             src = ./web;
             npmDepsHash = "sha256-AsAlfrIffiIRWO9k++Aw2OI2kXVEx1YL9pQlUv+7q58=";
             installPhase = "cp -r build $out";
