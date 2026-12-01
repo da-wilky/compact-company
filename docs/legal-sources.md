@@ -145,7 +145,7 @@ For the app: the final invoice deducts amounts received (not merely invoiced) be
 § 14 Abs. 4 Satz 1 Nr. 4 UStG, read 2026-12-01 at https://www.gesetze-im-internet.de/ustg_1980/__14.html:
 > eine fortlaufende Nummer mit einer oder mehreren Zahlenreihen, die zur Identifizierung der Rechnung vom Rechnungsaussteller einmalig vergeben wird (Rechnungsnummer),
 
-UStAE, read 2026-12-01 in the BMF consolidated version "Stand 19. Dezember 2025" (published as "Fassung vom 31. Dezember 2025", https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html); the newer version of 13 November 2026 was not read.
+UStAE, read 2026-12-01 in the BMF consolidated version "Stand 13. November 2026" (Umsatzsteuer-Anwendungserlass-aktuell.pdf, linked from https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html); Abs. 10, 11 and 14 read the same in the version "Stand 19. Dezember 2025".
 
 14.5 Abs. 10:
 > Durch die fortlaufende Nummer (Rechnungsnummer) soll sichergestellt werden, dass die vom Unternehmer erstellte Rechnung einmalig ist. Bei der Erstellung der Rechnungsnummer ist es zulässig, eine oder mehrere Zahlen- oder Buchstabenreihen zu verwenden. Auch eine Kombination von Ziffern mit Buchstaben ist möglich. Eine lückenlose Abfolge der ausgestellten Rechnungsnummern ist nicht zwingend. […]

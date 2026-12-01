@@ -11,7 +11,6 @@ use super::{
 use crate::{
     App,
     auth::{Auth, OwnerOnly, OwnerOrAccountant},
-    documents::NumberFormat,
     money,
     settings::{self, Business},
 };
@@ -175,37 +174,8 @@ fn validate(business: Business) -> Result<Business, ApiError> {
     if business.payment_days.is_some_and(|d| d > 365) {
         check.fail("payment_days", FieldError::InvalidFormat);
     }
-    for (key, format) in [
-        ("quote_number_format", &business.quote_number_format),
-        (
-            "order_confirmation_number_format",
-            &business.order_confirmation_number_format,
-        ),
-        ("invoice_number_format", &business.invoice_number_format),
-        (
-            "delivery_note_number_format",
-            &business.delivery_note_number_format,
-        ),
-        (
-            "acceptance_report_number_format",
-            &business.acceptance_report_number_format,
-        ),
-        ("dunning_number_format", &business.dunning_number_format),
-    ] {
-        // invoice numbers must be fortlaufend (§ 14 Abs. 4 Nr. 4 UStG), so only customers draw random digits
-        if format
-            .as_deref()
-            .is_some_and(|f| NumberFormat::parse(f).is_none_or(|f| f.random()))
-        {
-            check.fail(key, FieldError::InvalidFormat);
-        }
-    }
-    if business
-        .customer_number_format
-        .as_deref()
-        .is_some_and(|f| NumberFormat::parse(f).is_none())
-    {
-        check.fail("customer_number_format", FieldError::InvalidFormat);
+    for key in business.invalid_number_formats() {
+        check.fail(key, FieldError::InvalidFormat);
     }
     check.done()?;
     Ok(business)

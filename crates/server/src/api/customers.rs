@@ -245,7 +245,8 @@ pub async fn create_customer(
     )
     .expect("number formats are validated when saved");
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
-    // a changed format or random digits can meet a number already given out
+    // a counter moves past every taken number; random digits give up rather than spin
+    let mut tries = 0;
     let number = loop {
         let number = format.take(&mut tx, "customer", today).await?;
         let taken: bool =
@@ -255,6 +256,10 @@ pub async fn create_customer(
                 .await?;
         if !taken {
             break number;
+        }
+        tries += 1;
+        if format.random() && tries == 100 {
+            return Err(ApiError::new(ErrorCode::NumbersExhausted));
         }
     };
     let id: i64 = sqlx::query_scalar(

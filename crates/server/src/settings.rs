@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use utoipa::ToSchema;
 
-use crate::audit;
+use crate::{audit, documents::NumberFormat};
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -90,6 +90,39 @@ impl Business {
 
     pub fn simple_books(&self) -> bool {
         self.simple_books.unwrap_or_else(|| self.small_business())
+    }
+
+    /// The keys of number formats that don't parse, or that draw random digits where a number
+    /// must count up (§ 14 Abs. 4 Satz 1 Nr. 4 UStG); only customer numbers may be random.
+    pub fn invalid_number_formats(&self) -> Vec<&'static str> {
+        let documents = [
+            ("quote_number_format", &self.quote_number_format),
+            (
+                "order_confirmation_number_format",
+                &self.order_confirmation_number_format,
+            ),
+            ("invoice_number_format", &self.invoice_number_format),
+            (
+                "delivery_note_number_format",
+                &self.delivery_note_number_format,
+            ),
+            (
+                "acceptance_report_number_format",
+                &self.acceptance_report_number_format,
+            ),
+            ("dunning_number_format", &self.dunning_number_format),
+        ]
+        .map(|(key, format)| (key, format, false));
+        documents
+            .into_iter()
+            .chain([("customer_number_format", &self.customer_number_format, true)])
+            .filter(|(_, format, random_ok)| {
+                format.as_deref().is_some_and(|f| {
+                    NumberFormat::parse(f).is_none_or(|f| f.random() && !random_ok)
+                })
+            })
+            .map(|(key, ..)| key)
+            .collect()
     }
 }
 

@@ -419,6 +419,7 @@
   "error.depreciation_due": "Zuerst die Abschreibung dieses Jahres buchen.",
   "error.file_deleted": "Die Datei wurde nach Ablauf ihrer Aufbewahrungsfrist gelöscht; der Datensatz bleibt.",
   "error.final_invoice_in_full": "Eine Schlussrechnung kann nur vollständig, mit allen Positionen, storniert werden.",
+  "error.numbers_exhausted": "In diesem Format wurde keine freie Nummer gefunden; geben Sie ihm mehr Zufallsziffern.",
   "error.final_invoice_settled": "Diese Abschlagsrechnung ist in eine Schlussrechnung eingegangen. Stornieren Sie zuerst die Schlussrechnung; danach können Sie diese stornieren oder ihre Zahlung rückgängig machen.",
   "error.follow_up_not_allowed": "Dieses Dokument lässt sich daraus nicht erstellen.",
   "error.forbidden": "Dazu fehlt die Berechtigung.",

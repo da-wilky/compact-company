@@ -231,7 +231,9 @@ impl<'a> NumberFormat<'a> {
             .collect()
     }
 
-    /// Takes the next number of the range `name`; call it in the transaction that uses it.
+    /// Draws the next number of the range `name`; call it in the transaction that uses it. A
+    /// changed format or random digits can meet a number given out before, so the caller
+    /// draws again until the number is free.
     pub async fn take(
         &self,
         tx: &mut SqliteConnection,
@@ -253,17 +255,32 @@ impl<'a> NumberFormat<'a> {
     }
 }
 
-/// Takes the next number of `kind`'s range; call it in the transaction that issues the document.
+/// Takes the next free number of `kind`'s range; call it in the transaction that issues the
+/// document. A counter moves past every taken number, so the loop ends.
 pub async fn next_number(
     tx: &mut SqliteConnection,
     kind: Kind,
     business: &Business,
     date: Date,
 ) -> Result<String, sqlx::Error> {
-    NumberFormat::parse(kind.number_format(business))
-        .expect("number formats are validated when saved")
-        .take(tx, kind.range().name(), date)
-        .await
+    let format = NumberFormat::parse(kind.number_format(business))
+        .expect("number formats are validated when saved");
+    let range = kind.range().name();
+    loop {
+        let number = format.take(tx, range, date).await?;
+        let taken: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM document WHERE number = ?
+             AND (kind = ? OR (? = 'invoice' AND kind = 'cancellation')))",
+        )
+        .bind(&number)
+        .bind(range)
+        .bind(range)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !taken {
+            return Ok(number);
+        }
+    }
 }
 
 /// Every supported currency has two decimals.

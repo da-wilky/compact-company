@@ -319,3 +319,39 @@ async fn a_date_part_needs_the_larger_ones_and_documents_never_draw_random_numbe
         Value::Null
     );
 }
+
+#[tokio::test]
+async fn a_number_given_out_before_is_skipped() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    let issue = async |owner: &mut _| {
+        let draft = app
+            .ok(
+                owner,
+                "POST",
+                "/api/documents",
+                json!({ "kind": "invoice", "customer_id": customer, "lines": [
+                    { "description": "Hosting", "quantity": "1", "unit": "month", "unit_price": 1250 }
+                ] }),
+            )
+            .await;
+        app.ok(
+            owner,
+            "POST",
+            &format!("/api/documents/{}/issue", draft["id"]),
+            json!({}),
+        )
+        .await
+    };
+    let first = issue(&mut owner).await;
+    // as if a format with another period had counted to here
+    sqlx::query("UPDATE number_range SET last = 0 WHERE name = 'invoice'")
+        .execute(&app.app.db)
+        .await
+        .unwrap();
+    let second = issue(&mut owner).await;
+    let year = year(&first);
+    assert_eq!(first["number"], format!("RE-{year}-001"));
+    assert_eq!(second["number"], format!("RE-{year}-002"));
+}

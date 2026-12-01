@@ -150,6 +150,8 @@ pub enum Error {
     Parse(PathBuf, toml::de::Error),
     #[error("public_url must be an origin such as https://cc.example.com, not {0}")]
     PublicUrl(Url),
+    #[error("invalid number format in [business]: {}", .0.join(", "))]
+    NumberFormats(Vec<&'static str>),
 }
 
 impl Default for Config {
@@ -166,6 +168,10 @@ impl Config {
         let url = &config.public_url;
         if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
             return Err(Error::PublicUrl(url.clone()));
+        }
+        let invalid = config.business.invalid_number_formats();
+        if !invalid.is_empty() {
+            return Err(Error::NumberFormats(invalid));
         }
         if let Some(backup) = &mut config.backup {
             backup.s3.secret_access_key = read(&backup.s3.secret_access_key_file)?
