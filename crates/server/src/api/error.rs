@@ -74,6 +74,7 @@ pub enum ErrorCode {
     PartialInvoicePartlyPaid,
     DeductionsExceedInvoice,
     FinalInvoiceInFull,
+    NumbersExhausted,
     MailNotConfigured,
     MirrorNotConfigured,
     BackupNotConfigured,
@@ -147,6 +148,7 @@ impl ErrorCode {
         Self::PartialInvoicePartlyPaid,
         Self::DeductionsExceedInvoice,
         Self::FinalInvoiceInFull,
+        Self::NumbersExhausted,
         Self::MailNotConfigured,
         Self::MirrorNotConfigured,
         Self::BackupNotConfigured,
@@ -206,6 +208,7 @@ impl ErrorCode {
             | Self::PartialInvoicePartlyPaid
             | Self::DeductionsExceedInvoice
             | Self::FinalInvoiceInFull
+            | Self::NumbersExhausted
             | Self::MailNotConfigured
             | Self::MirrorNotConfigured
             | Self::BackupNotConfigured

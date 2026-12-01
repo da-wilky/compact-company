@@ -52,3 +52,12 @@ fn public_url_is_an_origin() {
         Err(Error::PublicUrl(_))
     ));
 }
+
+#[test]
+fn pinned_number_formats_are_checked_and_only_customers_draw_random_digits() {
+    assert!(matches!(
+        load("[business]\ninvoice_number_format = \"RE-{xxxxxx}\"\nquote_number_format = \"AN-{dd}-{n}\""),
+        Err(Error::NumberFormats(keys)) if keys == ["quote_number_format", "invoice_number_format"]
+    ));
+    load("[business]\ncustomer_number_format = \"K-{xxxxxx}\"").unwrap();
+}

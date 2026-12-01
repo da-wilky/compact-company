@@ -419,6 +419,7 @@
   "error.depreciation_due": "Book that year's depreciation first.",
   "error.file_deleted": "The file was deleted after its retention period; the record stays.",
   "error.final_invoice_in_full": "A final invoice can only be cancelled in full, with all its lines.",
+  "error.numbers_exhausted": "No free number was found in this format; give it more random digits.",
   "error.final_invoice_settled": "This partial invoice was taken into a final invoice. Cancel the final invoice first; then you can cancel this one or undo its payment.",
   "error.follow_up_not_allowed": "This document cannot be created from it.",
   "error.forbidden": "You are not allowed to do this.",
