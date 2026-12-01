@@ -140,6 +140,24 @@ Read 2026-11-13 at https://www.gesetze-im-internet.de/ustg_1980/__14.html.
 
 For the app: the final invoice deducts amounts received (not merely invoiced) before the work was done, with their VAT.
 
+## § 14 Abs. 4 Satz 1 Nr. 4 UStG, UStAE 14.5 Abs. 10–11 – Invoice numbers
+
+§ 14 Abs. 4 Satz 1 Nr. 4 UStG, read 2026-12-01 at https://www.gesetze-im-internet.de/ustg_1980/__14.html:
+> eine fortlaufende Nummer mit einer oder mehreren Zahlenreihen, die zur Identifizierung der Rechnung vom Rechnungsaussteller einmalig vergeben wird (Rechnungsnummer),
+
+UStAE, read 2026-12-01 in the BMF consolidated version "Stand 19. Dezember 2025" (published as "Fassung vom 31. Dezember 2025", https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html); the newer version of 13 November 2026 was not read.
+
+14.5 Abs. 10:
+> Durch die fortlaufende Nummer (Rechnungsnummer) soll sichergestellt werden, dass die vom Unternehmer erstellte Rechnung einmalig ist. Bei der Erstellung der Rechnungsnummer ist es zulässig, eine oder mehrere Zahlen- oder Buchstabenreihen zu verwenden. Auch eine Kombination von Ziffern mit Buchstaben ist möglich. Eine lückenlose Abfolge der ausgestellten Rechnungsnummern ist nicht zwingend. […]
+
+14.5 Abs. 11:
+> Bei der Erstellung der Rechnungsnummer bleibt es dem Rechnungsaussteller überlassen, wie viele und welche separaten Nummernkreise geschaffen werden, in denen eine Rechnungsnummer jeweils einmalig vergeben wird. Dabei sind Nummernkreise für zeitlich, geographisch oder organisatorisch abgegrenzte Bereiche zulässig, z. B. für Zeiträume (Monate, Wochen, Tage), verschiedene Filialen, Betriebsstätten einschließlich Organgesellschaften oder Bestandsobjekte. Die einzelnen Nummernkreise müssen dabei nicht zwingend lückenlos sein. Es muss jedoch gewährleistet sein (z. B. durch Vergabe einer bestimmten Klassifizierung für einen Nummernkreis), dass die jeweilige Rechnung leicht und eindeutig dem jeweiligen Nummernkreis zugeordnet werden kann und die Rechnungsnummer einmalig ist.
+
+14.5 Abs. 14:
+> Kleinbetragsrechnungen nach § 33 UStDV, Fahrausweise nach § 34 UStDV und Rechnungen von Kleinunternehmern nach § 34a UStDV müssen keine fortlaufende Nummer enthalten.
+
+For the app: a range per year, month or day is allowed when the number carries its period, so a day needs the month and year in the format. A random number isn't fortlaufend, so document formats can't draw one; customer numbers aren't regulated.
+
 ## § 13 Abs. 1 Nr. 1 a UStG – When VAT arises under Soll
 
 Read 2026-11-13 at https://www.gesetze-im-internet.de/ustg_1980/__13.html.

@@ -7222,6 +7222,13 @@
             ],
             "description": "ISO 4217 code new customers are billed in; EUR when unset."
           },
+          "customer_number_format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Like the document formats, and may draw random digits; `K-{nnn}` when unset."
+          },
           "datev_client_number": {
             "type": [
               "integer",

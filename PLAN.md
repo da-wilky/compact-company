@@ -22,7 +22,7 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 | Roles | Owner, staff, accountant | 0015 |
 | Storage | SQLite only; files content-addressed on disk or S3 | 0016 |
 | Settings | Owner edits business data and defaults; config may pin any key | 0017 |
-| Numbers | One range per document type, owner-set format, assigned when issued | 0018 |
+| Numbers | One range per document type and customers, owner-set format, counter per year, month or day; random only for customers | 0018 |
 | Layout data | Schema-versioned; layouts declare the version they were written for | 0019 |
 | EÜR | Payments count their share of what they pay; accounts name their EÜR line | 0021 |
 | Closing | A closed year takes no postings; its archive carries checksums | 0022 |

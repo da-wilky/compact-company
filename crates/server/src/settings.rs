@@ -49,6 +49,8 @@ pub struct Business {
     pub quote_valid_days: Option<u32>,
     /// Days from issue until an invoice is due; 14 when unset.
     pub payment_days: Option<u32>,
+    /// Like the document formats, and may draw random digits; `K-{nnn}` when unset.
+    pub customer_number_format: Option<String>,
     pub quote_number_format: Option<String>,
     pub order_confirmation_number_format: Option<String>,
     /// Also numbers cancellation invoices, which are invoices.

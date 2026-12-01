@@ -12,6 +12,7 @@ use super::{
 use crate::{
     App, audit,
     auth::{Auth, OwnerOnly, now},
+    documents::NumberFormat,
     money::{self, DEFAULT_CURRENCY},
 };
 
@@ -234,19 +235,35 @@ pub async fn create_customer(
         }
     }
     check.done()?;
-    let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
-    let next: i64 = sqlx::query_scalar(
-        "UPDATE sequence SET last = last + 1 WHERE name = 'customer' RETURNING last",
+    let business = super::documents::business(&app).await?;
+    let today = super::documents::today(&business)?;
+    let format = NumberFormat::parse(
+        business
+            .customer_number_format
+            .as_deref()
+            .unwrap_or("K-{nnn}"),
     )
-    .fetch_one(&mut *tx)
-    .await?;
+    .expect("number formats are validated when saved");
+    let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
+    // a changed format or random digits can meet a number already given out
+    let number = loop {
+        let number = format.take(&mut tx, "customer", today).await?;
+        let taken: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM customer WHERE number = ?)")
+                .bind(&number)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !taken {
+            break number;
+        }
+    };
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO customer
          (number, name, email, language, currency, hourly_rate, note,
           vat_id, leitweg_id, xrechnung, archived, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(format!("K-{next:03}"))
+    .bind(&number)
     .bind(&fields.name)
     .bind(&fields.email)
     .bind(fields.language)

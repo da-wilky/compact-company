@@ -211,7 +211,7 @@ tax_number = "…"
 vat_id = "…"
 taxation = "small_business"    # or "cash" (Ist) or "accrual" (Soll)
 currency = "EUR"               # the currency new customers start with
-invoice_number_format = "RE-{yyyy}-{nnn}"  # likewise quote_, order_confirmation_, delivery_note_,
+invoice_number_format = "RE-{yyyy}-{nnn}"  # likewise customer_, quote_, order_confirmation_, delivery_note_,
                                            # acceptance_report_ and dunning_number_format
 ```
 
