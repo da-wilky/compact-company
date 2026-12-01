@@ -876,7 +876,7 @@ pub async fn issue(
     {
         return Err(ApiError::new(ErrorCode::FollowUpNotAllowed));
     }
-    let number = documents::next_number(tx, row.kind, business, today.year()).await?;
+    let number = documents::next_number(tx, row.kind, business, today).await?;
     data.number = Some(number.clone());
     issue_dates(business, row.kind, &mut data, today);
     let valid_until = data.valid_until.clone();

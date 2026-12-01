@@ -488,6 +488,12 @@ async fn facts(app: &App, db: &mut SqliteConnection) -> Result<BTreeMap<String, 
             Kind::Dunning,
         ]
         .map(|kind| kind.number_format(&business).to_owned())
+        .into_iter()
+        .chain([business
+            .customer_number_format
+            .clone()
+            .unwrap_or_else(|| "K-{nnn}".into())])
+        .collect::<Vec<_>>()
         .join("; "),
     );
     let banks: Vec<(String, Option<String>)> =

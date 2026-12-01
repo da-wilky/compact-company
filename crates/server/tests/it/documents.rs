@@ -244,3 +244,78 @@ async fn number_formats_need_one_counter() {
         assert_eq!(body["fields"][key], "invalid_format", "{key}");
     }
 }
+
+#[tokio::test]
+async fn a_format_with_month_or_day_counts_per_month_or_day() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    app.ok(
+        &mut owner,
+        "PUT",
+        "/api/business",
+        json!({ "name": "Beispiel UG (haftungsbeschränkt)", "street": "Hauptstraße 1",
+                "postcode": "01067", "city": "Dresden", "tax_number": "201/123/45678",
+                "taxation": "small_business", "iban": "DE89370400440532013000",
+                "seller_identifier": "DE123456789-00001",
+                "quote_number_format": "AN-{yyyy}{mm}{dd}-{n}",
+                "invoice_number_format": "RE-{yy}{mm}-{nn}" }),
+    )
+    .await;
+    let mut numbers = Vec::new();
+    for kind in ["quote", "quote", "invoice"] {
+        let draft = app
+            .ok(
+                &mut owner,
+                "POST",
+                "/api/documents",
+                json!({ "kind": kind, "customer_id": customer, "lines": [
+                    { "description": "Hosting", "quantity": "1", "unit": "month", "unit_price": 1250 }
+                ] }),
+            )
+            .await;
+        let issued = app
+            .ok(
+                &mut owner,
+                "POST",
+                &format!("/api/documents/{}/issue", draft["id"]),
+                json!({}),
+            )
+            .await;
+        let date = issued["issue_date"].as_str().unwrap().replace('-', "");
+        numbers.push((issued["number"].as_str().unwrap().to_owned(), date));
+    }
+    let date = &numbers[0].1;
+    assert_eq!(numbers[0].0, format!("AN-{date}-1"));
+    assert_eq!(numbers[1].0, format!("AN-{date}-2"));
+    assert_eq!(numbers[2].0, format!("RE-{}-01", &numbers[2].1[2..6]));
+}
+
+#[tokio::test]
+async fn a_date_part_needs_the_larger_ones_and_documents_never_draw_random_numbers() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let response = app
+        .as_browser(
+            &mut owner,
+            "PUT",
+            "/api/business",
+            json!({ "quote_number_format": "AN-{dd}-{n}", "invoice_number_format": "RE-{mm}-{n}",
+                    "dunning_number_format": "MA-{xxxxxx}", "delivery_note_number_format": "LS-{yyyy}{dd}-{n}",
+                    "order_confirmation_number_format": "AB-{yyyy}{mm}{dd}-{nn}" }),
+        )
+        .await;
+    let body = json(response).await;
+    for key in [
+        "quote_number_format",
+        "invoice_number_format",
+        "dunning_number_format",
+        "delivery_note_number_format",
+    ] {
+        assert_eq!(body["fields"][key], "invalid_format", "{key}");
+    }
+    assert_eq!(
+        body["fields"]["order_confirmation_number_format"],
+        Value::Null
+    );
+}

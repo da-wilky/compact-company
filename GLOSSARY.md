@@ -41,7 +41,7 @@ A person or organization that work is done for and documents go to.
 _Avoid_: Client, account
 
 **Customer number** (de: Kundennummer):
-The permanent, never-reused identifier of a customer (e.g. `K-001`), assigned when the customer is created.
+The permanent, never-reused identifier of a customer (e.g. `K-001`), assigned when the customer is created from a format the owner sets, counted or random.
 
 **Billing address** (de: Rechnungsadresse):
 One of a customer's postal addresses a document is addressed to, under the customer's name, with an optional email it is sent to; one is the default, and a draft may pick another.

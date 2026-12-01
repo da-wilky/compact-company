@@ -366,3 +366,63 @@ async fn contact_persons_are_added_edited_and_removed_with_the_customer() {
         "invalid_format"
     );
 }
+
+#[tokio::test]
+async fn customer_numbers_follow_the_owner_set_format_and_may_be_random() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let invalid = app
+        .as_browser(
+            &mut owner,
+            "PUT",
+            "/api/business",
+            json!({ "customer_number_format": "K-{xxx}" }),
+        )
+        .await;
+    assert_eq!(
+        json(invalid).await["fields"]["customer_number_format"],
+        "invalid_format"
+    );
+
+    app.ok(
+        &mut owner,
+        "PUT",
+        "/api/business",
+        json!({ "customer_number_format": "KD-{yyyy}-{nn}" }),
+    )
+    .await;
+    let dated = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/customers",
+            customer("Bäckerei Krume"),
+        )
+        .await;
+    let number = dated["number"].as_str().unwrap();
+    assert!(
+        number.starts_with("KD-20") && number.ends_with("-01"),
+        "{number}"
+    );
+
+    app.ok(
+        &mut owner,
+        "PUT",
+        "/api/business",
+        json!({ "customer_number_format": "C{xxxxxx}" }),
+    )
+    .await;
+    let random = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/customers",
+            customer("Hofmann Logistik"),
+        )
+        .await;
+    let number = random["number"].as_str().unwrap();
+    assert!(
+        number.len() == 7 && number[1..].chars().all(|c| c.is_ascii_digit()),
+        "{number}"
+    );
+}

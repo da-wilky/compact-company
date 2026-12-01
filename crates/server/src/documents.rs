@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use jiff::civil::Date;
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
@@ -119,74 +120,136 @@ impl Kind {
     }
 }
 
-/// A number format: literal text with exactly one counter (`{n}`, `{nnn}`: digits padded to the
-/// count of `n`) and at most one year (`{yyyy}` or `{yy}`).
+/// A number format: literal text, exactly one counter (`{n}`, `{nnn}`: digits padded to the
+/// count of `n`) or random digits (`{xxxxxx}`, at least four), and optionally the date as
+/// `{yyyy}` or `{yy}`, `{mm}` and `{dd}`. The counter starts again at 1 in each period of the
+/// smallest date part, so a month needs the year and a day the month (UStAE 14.5 Abs. 11).
 pub struct NumberFormat<'a> {
     parts: Vec<Part<'a>>,
-    yearly: bool,
 }
 
+#[derive(PartialEq)]
 enum Part<'a> {
     Text(&'a str),
     Year4,
     Year2,
+    Month,
+    Day,
     Counter(usize),
+    Random(usize),
 }
 
 impl<'a> NumberFormat<'a> {
     pub fn parse(format: &'a str) -> Option<Self> {
         let mut parts = Vec::new();
-        let (mut counters, mut years) = (0, 0);
         let mut rest = format;
         while let Some(start) = rest.find('{') {
             let end = start + rest[start..].find('}')?;
             if start > 0 {
                 parts.push(Part::Text(&rest[..start]));
             }
-            let part = match &rest[start + 1..end] {
+            parts.push(match &rest[start + 1..end] {
                 "yyyy" => Part::Year4,
                 "yy" => Part::Year2,
-                n if !n.is_empty() && n.len() <= 9 && n.chars().all(|c| c == 'n') => {
+                "mm" => Part::Month,
+                "dd" => Part::Day,
+                n if (1..=9).contains(&n.len()) && n.chars().all(|c| c == 'n') => {
                     Part::Counter(n.len())
                 }
+                x if (4..=9).contains(&x.len()) && x.chars().all(|c| c == 'x') => {
+                    Part::Random(x.len())
+                }
                 _ => return None,
-            };
-            match part {
-                Part::Counter(_) => counters += 1,
-                _ => years += 1,
-            }
-            parts.push(part);
+            });
             rest = &rest[end + 1..];
         }
         if !rest.is_empty() {
             parts.push(Part::Text(rest));
         }
+        let count = |f: fn(&Part) -> bool| parts.iter().filter(|p| f(p)).count();
+        let numbers = count(|p| matches!(p, Part::Counter(_) | Part::Random(_)));
+        let years = count(|p| matches!(p, Part::Year4 | Part::Year2));
+        let months = count(|p| *p == Part::Month);
+        let days = count(|p| *p == Part::Day);
         let literal_ok = parts.iter().all(|p| match p {
             Part::Text(t) => t
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "-_/.#".contains(c)),
             _ => true,
         });
-        (counters == 1 && years <= 1 && literal_ok && format.len() <= 40).then_some(Self {
-            parts,
-            yearly: years == 1,
-        })
+        (numbers == 1
+            && years <= 1
+            && months <= years
+            && days <= months
+            && literal_ok
+            && format.len() <= 40)
+            .then_some(Self { parts })
     }
 
-    pub fn yearly(&self) -> bool {
-        self.yearly
+    pub fn random(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, Part::Random(_)))
     }
 
-    pub fn render(&self, year: i16, counter: i64) -> String {
+    /// The period the counter runs in: 0, or the date down to its smallest part as `yyyymmdd`,
+    /// `yyyymm` or `yyyy`.
+    fn period(&self, date: Date) -> i32 {
+        let (year, month, day) = (
+            i32::from(date.year()),
+            i32::from(date.month()),
+            i32::from(date.day()),
+        );
+        if self.parts.contains(&Part::Day) {
+            year * 10_000 + month * 100 + day
+        } else if self.parts.contains(&Part::Month) {
+            year * 100 + month
+        } else if self
+            .parts
+            .iter()
+            .any(|p| matches!(p, Part::Year4 | Part::Year2))
+        {
+            year
+        } else {
+            0
+        }
+    }
+
+    pub fn render(&self, date: Date, counter: i64) -> String {
         self.parts
             .iter()
             .map(|part| match part {
                 Part::Text(t) => (*t).to_owned(),
-                Part::Year4 => format!("{year:04}"),
-                Part::Year2 => format!("{:02}", year % 100),
+                Part::Year4 => format!("{:04}", date.year()),
+                Part::Year2 => format!("{:02}", date.year() % 100),
+                Part::Month => format!("{:02}", date.month()),
+                Part::Day => format!("{:02}", date.day()),
                 Part::Counter(width) => format!("{counter:0width$}"),
+                Part::Random(width) => {
+                    let digits = rand::random_range(0..10u64.pow(*width as u32));
+                    format!("{digits:0width$}")
+                }
             })
             .collect()
+    }
+
+    /// Takes the next number of the range `name`; call it in the transaction that uses it.
+    pub async fn take(
+        &self,
+        tx: &mut SqliteConnection,
+        name: &str,
+        date: Date,
+    ) -> Result<String, sqlx::Error> {
+        if self.random() {
+            return Ok(self.render(date, 0));
+        }
+        let counter: i64 = sqlx::query_scalar(
+            "INSERT INTO number_range (name, period, last) VALUES (?, ?, 1)
+             ON CONFLICT (name, period) DO UPDATE SET last = last + 1 RETURNING last",
+        )
+        .bind(name)
+        .bind(self.period(date))
+        .fetch_one(tx)
+        .await?;
+        Ok(self.render(date, counter))
     }
 }
 
@@ -195,20 +258,12 @@ pub async fn next_number(
     tx: &mut SqliteConnection,
     kind: Kind,
     business: &Business,
-    year: i16,
+    date: Date,
 ) -> Result<String, sqlx::Error> {
-    let format = NumberFormat::parse(kind.number_format(business))
-        .expect("number formats are validated when saved");
-    let range_year = if format.yearly() { year } else { 0 };
-    let counter: i64 = sqlx::query_scalar(
-        "INSERT INTO number_range (name, year, last) VALUES (?, ?, 1)
-         ON CONFLICT (name, year) DO UPDATE SET last = last + 1 RETURNING last",
-    )
-    .bind(kind.range().name())
-    .bind(range_year)
-    .fetch_one(tx)
-    .await?;
-    Ok(format.render(year, counter))
+    NumberFormat::parse(kind.number_format(business))
+        .expect("number formats are validated when saved")
+        .take(tx, kind.range().name(), date)
+        .await
 }
 
 /// Every supported currency has two decimals.

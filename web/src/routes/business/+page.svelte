@@ -69,6 +69,7 @@
 		{
 			title: 'business.section_numbers',
 			keys: [
+				'customer_number_format',
 				'quote_number_format',
 				'order_confirmation_number_format',
 				'invoice_number_format',
@@ -80,6 +81,7 @@
 	];
 	const placeholders: Partial<Record<TextKey, string>> = {
 		country: 'DE',
+		customer_number_format: 'K-{nnn}',
 		quote_number_format: 'AN-{yyyy}-{nnn}',
 		order_confirmation_number_format: 'AB-{yyyy}-{nnn}',
 		invoice_number_format: 'RE-{yyyy}-{nnn}',

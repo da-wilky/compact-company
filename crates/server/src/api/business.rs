@@ -96,6 +96,7 @@ fn validate(business: Business) -> Result<Business, ApiError> {
         vat_rate: b.vat_rate,
         payment_days: b.payment_days,
         quote_valid_days: b.quote_valid_days,
+        customer_number_format: check.text("customer_number_format", b.customer_number_format, 40),
         quote_number_format: check.text("quote_number_format", b.quote_number_format, 40),
         order_confirmation_number_format: check.text(
             "order_confirmation_number_format",
@@ -191,12 +192,20 @@ fn validate(business: Business) -> Result<Business, ApiError> {
         ),
         ("dunning_number_format", &business.dunning_number_format),
     ] {
+        // invoice numbers must be fortlaufend (§ 14 Abs. 4 Nr. 4 UStG), so only customers draw random digits
         if format
             .as_deref()
-            .is_some_and(|f| NumberFormat::parse(f).is_none())
+            .is_some_and(|f| NumberFormat::parse(f).is_none_or(|f| f.random()))
         {
             check.fail(key, FieldError::InvalidFormat);
         }
+    }
+    if business
+        .customer_number_format
+        .as_deref()
+        .is_some_and(|f| NumberFormat::parse(f).is_none())
+    {
+        check.fail("customer_number_format", FieldError::InvalidFormat);
     }
     check.done()?;
     Ok(business)
