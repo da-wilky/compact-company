@@ -192,6 +192,8 @@
   "business.delivery_note_number_format": "Delivery notes",
   "business.dunning_number_format": "Dunning letters",
   "business.email": "Email",
+  "business.test_mail": "Send test mail to this email",
+  "business.test_mail_sent": "Test mail sent.",
   "business.iban": "IBAN",
   "business.invoice_number_format": "Invoices and cancellation invoices",
   "business.legal_form": "Legal form (UG/GmbH)",

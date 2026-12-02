@@ -2758,6 +2758,37 @@
         }
       }
     },
+    "/api/mail/test": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Sends a short test mail through the configured mail server; the error carries its answer.",
+        "operationId": "send_test_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestMailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/mirror": {
       "get": {
         "tags": [
@@ -12700,6 +12731,19 @@
           "cash",
           "accrual"
         ]
+      },
+      "TestMailInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The business email when left out."
+          }
+        },
+        "additionalProperties": false
       },
       "TimeEntry": {
         "allOf": [
