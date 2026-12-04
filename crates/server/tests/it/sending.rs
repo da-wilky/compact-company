@@ -167,3 +167,43 @@ async fn a_document_to_a_billing_address_with_its_own_email_goes_there_as_issued
         "invalid_format"
     );
 }
+
+#[tokio::test]
+async fn a_test_mail_goes_to_the_given_address_and_shows_a_refusal() {
+    let (port, received) = smtp(false).await;
+    let app = start(config(port)).await;
+    let mut owner = app.setup_owner().await;
+    let sent = app
+        .as_browser(
+            &mut owner,
+            "POST",
+            "/api/mail/test",
+            json!({ "to": "ich@beispiel.example" }),
+        )
+        .await;
+    assert_eq!(sent.status(), StatusCode::NO_CONTENT);
+    let messages = received.lock().unwrap().clone();
+    assert_eq!(messages.len(), 1);
+    assert!(messages[0].contains("To: ich@beispiel.example"));
+
+    let (port, _) = smtp(true).await;
+    let app = start(config(port)).await;
+    let mut owner = app.setup_owner().await;
+    let refused = app
+        .as_browser(
+            &mut owner,
+            "POST",
+            "/api/mail/test",
+            json!({ "to": "ich@beispiel.example" }),
+        )
+        .await;
+    assert_eq!(refused.status(), StatusCode::BAD_GATEWAY);
+    let refused = json(refused).await;
+    assert_eq!(refused["code"], "mail_failed");
+    assert!(
+        refused["detail"]
+            .as_str()
+            .unwrap()
+            .contains("no such mailbox")
+    );
+}

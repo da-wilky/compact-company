@@ -146,6 +146,7 @@ const SIGNED_IN: &[(&str, &str, &[&str])] = &[
     ("GET", "/api/documents/{id}/pdf", OWNER_ACCOUNTANT),
     ("GET", "/api/documents/{id}/xml", OWNER_ACCOUNTANT),
     ("POST", "/api/documents/{id}/send", OWNER),
+    ("POST", "/api/mail/test", OWNER),
     ("POST", "/api/documents/{id}/payments", OWNER),
     ("POST", "/api/payments/{id}/reverse", OWNER),
     ("GET", "/api/overview", ANY),

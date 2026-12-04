@@ -10,7 +10,9 @@ use super::{
     input::Check,
 };
 use crate::{
-    App, audit,
+    App,
+    api::customers::Language,
+    audit,
     auth::{Auth, OwnerOnly, now},
     documents::Status,
     mail::{self, File},
@@ -143,4 +145,44 @@ pub async fn sent(db: &mut sqlx::SqliteConnection, id: i64) -> Result<Vec<Sent>,
     .bind(id)
     .fetch_all(db)
     .await
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestMailInput {
+    /// The business email when left out.
+    to: Option<String>,
+}
+
+/// Sends a short test mail through the configured mail server; the error carries its answer.
+#[utoipa::path(post, path = "/mail/test", tag = "documents", request_body = TestMailInput,
+    responses((status = NO_CONTENT), (status = "default", body = ApiError)))]
+pub async fn send_test_mail(
+    State(app): State<Arc<App>>,
+    _: Auth<OwnerOnly>,
+    Json(input): Json<TestMailInput>,
+) -> Result<axum::http::StatusCode, ApiError> {
+    let Some(mailer) = &app.mailer else {
+        return Err(ApiError::new(ErrorCode::MailNotConfigured));
+    };
+    let business = business(&app).await?;
+    let mut check = Check::default();
+    let to = check.required("to", input.to.or(business.email), 254);
+    if !to.contains('@') || to.contains(char::is_whitespace) {
+        check.fail("to", FieldError::InvalidFormat);
+    }
+    check.done()?;
+    let (subject, body) = if business.language == Some(Language::De) {
+        (
+            "Testmail",
+            "Diese Testmail zeigt, dass der Versand funktioniert.\n",
+        )
+    } else {
+        ("Test mail", "This test mail shows that sending works.\n")
+    };
+    mailer
+        .notify(&to, subject, body)
+        .await
+        .map_err(|e| ApiError::new(ErrorCode::MailFailed).with_detail(e))?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }

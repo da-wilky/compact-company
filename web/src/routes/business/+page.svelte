@@ -43,6 +43,13 @@
 		}
 	}
 
+	let mailError = $state<ApiError>();
+	async function testMail() {
+		const result = await call(api.POST('/api/mail/test', { body: { to: values.email || null } }));
+		mailError = result.error;
+		if (!result.error) toast(t('business.test_mail_sent'));
+	}
+
 	call(api.GET('/api/business')).then(show);
 	let currencies = $state<string[]>([]);
 	call(api.GET('/api/currencies')).then(({ data }) => (currencies = data ?? []));
@@ -113,6 +120,14 @@
 						/>
 					</Field>
 				{/each}
+				{#if section.title === 'business.section_company' && owner}
+					<div class="wide">
+						<button type="button" onclick={testMail}>{t('business.test_mail')}</button>
+						{#if mailError}
+							<div class="alert" role="alert">{t(mailError.message)}{#if mailError.detail}<pre>{mailError.detail}</pre>{/if}</div>
+						{/if}
+					</div>
+				{/if}
 				{#if section.title === 'business.section_legal'}
 					<Field label={t('term.taxation')} hint={values.taxation === 'small_business' ? 'small_business' : 'taxation'} note={note('taxation')}>
 						<select bind:value={values.taxation} disabled={pinned.includes('taxation')}>

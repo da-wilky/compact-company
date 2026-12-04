@@ -139,6 +139,7 @@ pub fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(documents::document_pdf))
         .routes(routes!(documents::document_xml))
         .routes(routes!(sending::send_document))
+        .routes(routes!(sending::send_test_mail))
         .routes(routes!(overview::add_payment))
         .routes(routes!(overview::reverse_payment))
         .routes(routes!(overview::get_overview))

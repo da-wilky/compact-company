@@ -192,6 +192,8 @@
   "business.delivery_note_number_format": "Lieferscheine",
   "business.dunning_number_format": "Mahnungen",
   "business.email": "E-Mail",
+  "business.test_mail": "Testmail an diese E-Mail senden",
+  "business.test_mail_sent": "Testmail gesendet.",
   "business.iban": "IBAN",
   "business.invoice_number_format": "Rechnungen und Stornorechnungen",
   "business.legal_form": "Rechtsform (UG/GmbH)",
