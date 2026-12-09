@@ -66,6 +66,11 @@ pub struct Business {
     pub datev_consultant_number: Option<u32>,
     /// Mandantennummer in the DATEV export, 1 to 99999; 1 when unset.
     pub datev_client_number: Option<u32>,
+    /// HTML around German document mails, with `{{body}}` for the text and optionally
+    /// `{{subject}}`; plain text only when unset.
+    pub mail_frame_de: Option<String>,
+    /// Like `mail_frame_de`, for English document mails.
+    pub mail_frame_en: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -80,6 +85,13 @@ pub enum Taxation {
 }
 
 impl Business {
+    pub fn mail_frame(&self, language: crate::api::customers::Language) -> Option<&str> {
+        match language {
+            crate::api::customers::Language::De => self.mail_frame_de.as_deref(),
+            crate::api::customers::Language::En => self.mail_frame_en.as_deref(),
+        }
+    }
+
     pub fn taxation(&self) -> Taxation {
         self.taxation.unwrap_or(Taxation::Accrual)
     }

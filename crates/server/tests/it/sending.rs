@@ -207,3 +207,47 @@ async fn a_test_mail_goes_to_the_given_address_and_shows_a_refusal() {
             .contains("no such mailbox")
     );
 }
+
+#[tokio::test]
+async fn a_mail_goes_in_the_frame_of_its_language() {
+    let (port, received) = smtp(false).await;
+    let app = start(config(port)).await;
+    let mut owner = app.setup_owner().await;
+    let mut business =
+        app.ok(&mut owner, "GET", "/api/business", json!({})).await["values"].clone();
+    business["mail_frame_de"] = json!("<html><body>Rahmen</body></html>");
+    let refused = app
+        .as_browser(&mut owner, "PUT", "/api/business", business.clone())
+        .await;
+    assert_eq!(
+        json(refused).await["fields"]["mail_frame_de"],
+        "invalid_format",
+        "a frame without {{body}} would drop the text"
+    );
+    business["mail_frame_de"] = json!("<html><body><div class=frame>{{body}}</div></body></html>");
+    app.ok(&mut owner, "PUT", "/api/business", business).await;
+
+    for language in ["de", "en"] {
+        let sent = app
+            .as_browser(
+                &mut owner,
+                "POST",
+                "/api/mail/test",
+                json!({ "to": "ich@beispiel.example", "language": language }),
+            )
+            .await;
+        assert_eq!(sent.status(), StatusCode::NO_CONTENT);
+    }
+    let messages = received.lock().unwrap().clone();
+    assert!(
+        messages[0].contains("multipart/alternative"),
+        "{}",
+        messages[0]
+    );
+    assert!(
+        messages[0].contains("<div class=3Dframe><p>Diese Testmail"),
+        "{}",
+        messages[0]
+    );
+    assert!(!messages[1].contains("text/html"), "{}", messages[1]);
+}

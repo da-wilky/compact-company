@@ -244,7 +244,7 @@ pub async fn remind(app: &App, today: Date) -> Result<usize, settings::Error> {
             "Guten Tag,\n\n{} ist am {day} fällig.\nDie Zahlen dazu: {}tax\n\nCompact Company\n",
             deadline.title, app.public_url
         );
-        match mailer.notify(to, &subject, &body).await {
+        match mailer.notify(to, &subject, &body, None).await {
             Ok(()) => {
                 sqlx::query("INSERT INTO reminder (deadline, kind, sent_at) VALUES (?, ?, ?)")
                     .bind(&deadline.key)

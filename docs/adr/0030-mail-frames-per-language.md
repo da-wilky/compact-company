@@ -1,0 +1,5 @@
+# Mail frames per language
+
+Document mails can go out as HTML in a frame the owner pastes on the business page, one per language, because the greeting, sign-off and legal footer differ by language. The frame is an HTML page with `{{body}}`, and optionally `{{subject}}`; sending escapes the mail text, makes paragraphs of it and puts it there, and sends the plain text alongside as `multipart/alternative`. A document whose language has no frame goes out as plain text, as before. The frames are business settings (ADR 0017), so the config can pin them and changes reach the audit log.
+
+The mail text stays plain and editable per send, so a customer reading plain text gets the same words. We rejected a templating language with document fields: the text is already composed and edited before sending, and a second place for wording would drift from it. We rejected a preview in the app: the page's CSP would block a frame's remote images, so the test mail, sent through the saved frame of the chosen language, is the check. Notes to the business itself, such as deadline reminders, stay plain.

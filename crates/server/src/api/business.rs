@@ -11,7 +11,7 @@ use super::{
 use crate::{
     App,
     auth::{Auth, OwnerOnly, OwnerOrAccountant},
-    money,
+    mail, money,
     settings::{self, Business},
 };
 
@@ -118,7 +118,17 @@ fn validate(business: Business) -> Result<Business, ApiError> {
         vat_extension: b.vat_extension,
         datev_consultant_number: b.datev_consultant_number,
         datev_client_number: b.datev_client_number,
+        mail_frame_de: check.text("mail_frame_de", b.mail_frame_de, 100_000),
+        mail_frame_en: check.text("mail_frame_en", b.mail_frame_en, 100_000),
     };
+    for (key, frame) in [
+        ("mail_frame_de", &business.mail_frame_de),
+        ("mail_frame_en", &business.mail_frame_en),
+    ] {
+        if frame.as_deref().is_some_and(|f| !f.contains(mail::BODY)) {
+            check.fail(key, FieldError::InvalidFormat);
+        }
+    }
     if business
         .datev_consultant_number
         .is_some_and(|n| !(1001..=9_999_999).contains(&n))
