@@ -44,8 +44,10 @@
 	}
 
 	let mailError = $state<ApiError>();
-	async function testMail() {
-		const result = await call(api.POST('/api/mail/test', { body: { to: values.email || null } }));
+	async function testMail(language: 'de' | 'en') {
+		const result = await call(
+			api.POST('/api/mail/test', { body: { to: values.email || null, language } })
+		);
 		mailError = result.error;
 		if (!result.error) toast(t('business.test_mail_sent'));
 	}
@@ -120,14 +122,6 @@
 						/>
 					</Field>
 				{/each}
-				{#if section.title === 'business.section_company' && owner}
-					<div class="wide">
-						<button type="button" onclick={testMail}>{t('business.test_mail')}</button>
-						{#if mailError}
-							<div class="alert" role="alert">{t(mailError.message)}{#if mailError.detail}<pre>{mailError.detail}</pre>{/if}</div>
-						{/if}
-					</div>
-				{/if}
 				{#if section.title === 'business.section_legal'}
 					<Field label={t('term.taxation')} hint={values.taxation === 'small_business' ? 'small_business' : 'taxation'} note={note('taxation')}>
 						<select bind:value={values.taxation} disabled={pinned.includes('taxation')}>
@@ -207,6 +201,34 @@
 			</Field>
 		</section>
 		<section class="card">
+			<h2>{t('business.section_mail')}</h2>
+			<p class="muted wide">{t('business.mail_hint')}</p>
+			{#each ['de', 'en'] as const as language (language)}
+				{@const key = `mail_frame_${language}` as const}
+				<div class="wide frame">
+					<Field label={t(`business.${key}`)} error={error?.fields?.[key]} note={note(key)}>
+						<textarea
+							rows="8"
+							spellcheck="false"
+							bind:value={values[key]}
+							readonly={pinned.includes(key)}
+							placeholder={'<html>…{{body}}…</html>'}
+						></textarea>
+					</Field>
+					{#if owner}
+						<div>
+							<button type="button" onclick={() => testMail(language)}>
+								{t('business.test_mail', { language: t(`language.${language}`) })}
+							</button>
+						</div>
+					{/if}
+				</div>
+			{/each}
+			{#if mailError}
+				<div class="alert wide" role="alert">{t(mailError.message)}{#if mailError.detail}<pre>{mailError.detail}</pre>{/if}</div>
+			{/if}
+		</section>
+		<section class="card">
 			<h2>{t('business.section_tax')}</h2>
 			<Field label={t('business.vat_period')} hint="vat_period" note={note('vat_period')}>
 				<select bind:value={values.vat_period} disabled={pinned.includes('vat_period')}>
@@ -267,5 +289,13 @@
 	}
 	.check input {
 		width: auto;
+	}
+	.frame {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.frame textarea {
+		font-family: ui-monospace, monospace;
+		font-size: 0.8125rem;
 	}
 </style>

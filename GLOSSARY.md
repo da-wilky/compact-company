@@ -122,6 +122,9 @@ _Avoid_: Finalize, lock, send
 **Send** (de: versenden):
 To email an issued document to its customer.
 
+**Mail frame** (de: Mail-Rahmen):
+The HTML page, one per language, that a sent document's mail text is put into; without one the mail is plain text.
+
 **Quote** (de: Angebot):
 An offer of work to one customer that stays open until a validity date.
 _Avoid_: Offer, estimate, Kostenvoranschlag

@@ -69,21 +69,29 @@ impl Mailer {
         })
     }
 
-    /// Sends a plain-text mail with files, and a copy to the configured BCC; the error is what
-    /// the server answered.
+    /// Sends a mail with files, and a copy to the configured BCC; the error is what the server
+    /// answered.
     pub async fn send(
         &self,
         to: &str,
         subject: &str,
         body: &str,
+        html: Option<String>,
         files: Vec<File>,
     ) -> Result<(), String> {
-        self.deliver(to, subject, body, files, true).await
+        self.deliver(to, subject, body, html, files, true).await
     }
 
-    /// Sends a plain-text note to the business itself, without the BCC copy.
-    pub async fn notify(&self, to: &str, subject: &str, body: &str) -> Result<(), String> {
-        self.deliver(to, subject, body, Vec::new(), false).await
+    /// Sends a note to the business itself, without the BCC copy.
+    pub async fn notify(
+        &self,
+        to: &str,
+        subject: &str,
+        body: &str,
+        html: Option<String>,
+    ) -> Result<(), String> {
+        self.deliver(to, subject, body, html, Vec::new(), false)
+            .await
     }
 
     async fn deliver(
@@ -91,10 +99,11 @@ impl Mailer {
         to: &str,
         subject: &str,
         body: &str,
+        html: Option<String>,
         files: Vec<File>,
         copy: bool,
     ) -> Result<(), String> {
-        let message = self.message(to, subject, body, files, copy)?;
+        let message = self.message(to, subject, body, html, files, copy)?;
         self.transport
             .send(message)
             .await
@@ -107,6 +116,7 @@ impl Mailer {
         to: &str,
         subject: &str,
         body: &str,
+        html: Option<String>,
         files: Vec<File>,
         copy: bool,
     ) -> Result<Message, String> {
@@ -123,7 +133,11 @@ impl Mailer {
         if let Some(reply_to) = &self.reply_to {
             builder = builder.reply_to(reply_to.clone());
         }
-        let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(body.to_owned()));
+        let mut parts = match html {
+            Some(html) => MultiPart::mixed()
+                .multipart(MultiPart::alternative_plain_html(body.to_owned(), html)),
+            None => MultiPart::mixed().singlepart(SinglePart::plain(body.to_owned())),
+        };
         for file in files {
             let content_type =
                 ContentType::parse(file.content_type).expect("the app's content types parse");
@@ -168,6 +182,32 @@ pub fn default_text(
     (subject, body)
 }
 
+/// Placeholder in a mail frame for the mail's text.
+pub const BODY: &str = "{{body}}";
+
+/// Puts a plain-text mail into the owner's HTML frame: blank lines part paragraphs, other line
+/// breaks stay.
+pub fn framed(frame: &str, subject: &str, body: &str) -> String {
+    let paragraphs: String = body
+        .replace("\r\n", "\n")
+        .trim()
+        .split("\n\n")
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| format!("<p>{}</p>", escape(p.trim()).replace('\n', "<br>\n")))
+        .collect();
+    frame
+        .replace("{{subject}}", &escape(subject))
+        .replace(BODY, &paragraphs)
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,7 +222,14 @@ mod tests {
         };
         let message = |copy| {
             mailer
-                .message("kunde@example.com", "Rechnung", "Text", Vec::new(), copy)
+                .message(
+                    "kunde@example.com",
+                    "Rechnung",
+                    "Text",
+                    None,
+                    Vec::new(),
+                    copy,
+                )
                 .unwrap()
         };
         let headers = message(true).headers().to_string();
@@ -192,5 +239,19 @@ mod tests {
         );
         assert_eq!(message(true).envelope().to().len(), 2);
         assert_eq!(message(false).envelope().to().len(), 1);
+    }
+
+    #[test]
+    fn a_frame_takes_the_text_as_escaped_paragraphs() {
+        let html = framed(
+            "<title>{{subject}}</title><td>{{body}}</td>",
+            "Rechnung <1>",
+            "Guten Tag,\r\n\r\nanbei A & B.\r\n\r\nGrüße\r\nErika\r\n",
+        );
+        assert_eq!(
+            html,
+            "<title>Rechnung &lt;1&gt;</title>\
+             <td><p>Guten Tag,</p><p>anbei A &amp; B.</p><p>Grüße<br>\nErika</p></td>"
+        );
     }
 }

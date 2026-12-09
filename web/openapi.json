@@ -7327,6 +7327,20 @@
             ],
             "description": "The legal form of a UG or GmbH, such as `UG (haftungsbeschränkt)`; with it, documents\nmust also carry the register and managing directors (§ 35a GmbHG)."
           },
+          "mail_frame_de": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HTML around German document mails, with `{{body}}` for the text and optionally\n`{{subject}}`; plain text only when unset."
+          },
+          "mail_frame_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Like `mail_frame_de`, for English document mails."
+          },
           "managing_directors": {
             "type": [
               "string",
@@ -12735,6 +12749,17 @@
       "TestMailInput": {
         "type": "object",
         "properties": {
+          "language": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Language",
+                "description": "Picks the text and mail frame; the business language when left out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "to": {
             "type": [
               "string",

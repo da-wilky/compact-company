@@ -141,7 +141,10 @@ async fn notify_failure(app: &App, error: &str) {
         "Guten Tag,\n\ndie Sicherung ist fehlgeschlagen:\n\n{error}\n\n{}backup\n\nCompact Company\n",
         app.public_url
     );
-    if let Err(e) = mailer.notify(to, "Sicherung fehlgeschlagen", &body).await {
+    if let Err(e) = mailer
+        .notify(to, "Sicherung fehlgeschlagen", &body, None)
+        .await
+    {
         eprintln!("backup failure not mailed: {e}");
     }
 }

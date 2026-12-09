@@ -104,7 +104,10 @@ pub async fn send_document(
             bytes: get(xml).await?,
         });
     }
-    let error = mailer.send(&to, &subject, &body, files).await.err();
+    let html = business
+        .mail_frame(row.language)
+        .map(|frame| mail::framed(frame, &subject, &body));
+    let error = mailer.send(&to, &subject, &body, html, files).await.err();
 
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     sqlx::query(
@@ -152,6 +155,8 @@ pub async fn sent(db: &mut sqlx::SqliteConnection, id: i64) -> Result<Vec<Sent>,
 pub struct TestMailInput {
     /// The business email when left out.
     to: Option<String>,
+    /// Picks the text and mail frame; the business language when left out.
+    language: Option<Language>,
 }
 
 /// Sends a short test mail through the configured mail server; the error carries its answer.
@@ -167,21 +172,24 @@ pub async fn send_test_mail(
     };
     let business = business(&app).await?;
     let mut check = Check::default();
-    let to = check.required("to", input.to.or(business.email), 254);
+    let to = check.required("to", input.to.or(business.email.clone()), 254);
     if !to.contains('@') || to.contains(char::is_whitespace) {
         check.fail("to", FieldError::InvalidFormat);
     }
     check.done()?;
-    let (subject, body) = if business.language == Some(Language::De) {
-        (
+    let language = input.language.or(business.language).unwrap_or(Language::En);
+    let (subject, body) = match language {
+        Language::De => (
             "Testmail",
             "Diese Testmail zeigt, dass der Versand funktioniert.\n",
-        )
-    } else {
-        ("Test mail", "This test mail shows that sending works.\n")
+        ),
+        Language::En => ("Test mail", "This test mail shows that sending works.\n"),
     };
+    let html = business
+        .mail_frame(language)
+        .map(|frame| mail::framed(frame, subject, body));
     mailer
-        .notify(&to, subject, body)
+        .notify(&to, subject, body, html)
         .await
         .map_err(|e| ApiError::new(ErrorCode::MailFailed).with_detail(e))?;
     Ok(axum::http::StatusCode::NO_CONTENT)
