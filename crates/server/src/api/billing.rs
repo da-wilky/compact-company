@@ -149,7 +149,7 @@ pub async fn list_hours(
     _: Auth<OwnerOrAccountant>,
     Query(filter): Query<HoursFilter>,
 ) -> Result<Json<Vec<Hours>>, ApiError> {
-    let mut db = app.db.acquire().await?;
+    let mut db = app.db.begin().await?;
     let invoices: Vec<i64> = sqlx::query_scalar(
         "SELECT d.id FROM document d WHERE d.kind = 'invoice' AND d.status = 'issued'
          AND EXISTS (SELECT 1 FROM billed_line l JOIN line_time_entry x ON x.line_id = l.id
