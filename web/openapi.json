@@ -8447,6 +8447,20 @@
             "$ref": "#/components/schemas/DocumentData",
             "description": "What the layout renders: as issued, or for a draft as it would be issued now."
           },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Percent off the lines' net total; or else `discount_amount`, in the minor unit."
+          },
           "due_date": {
             "type": [
               "string",
@@ -8851,6 +8865,21 @@
             "type": "integer",
             "format": "int64"
           },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Or else an amount off it, in the minor unit."
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Priced documents other than cancellation invoices: percent off the lines' net total."
+          },
           "intro": {
             "type": [
               "string",
@@ -8986,6 +9015,20 @@
           },
           "description": {
             "type": "string"
+          },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Percent off the line; or else `discount_amount`, in the minor unit, off in the direction\nof the line's sign."
           },
           "id": {
             "type": "integer",
@@ -10097,6 +10140,21 @@
               "string",
               "null"
             ]
+          },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Or else an amount off it, in the minor unit, at most its net."
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Priced documents only: percent off the line."
           },
           "project_id": {
             "type": [

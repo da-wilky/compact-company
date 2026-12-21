@@ -502,6 +502,8 @@ pub struct Row {
     /// The billing address it is addressed to; the customer's default when none.
     pub address_id: Option<i64>,
     pub invoice_type: Option<InvoiceType>,
+    pub discount_percent: Option<DecimalText>,
+    pub discount_amount: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
@@ -521,6 +523,11 @@ pub struct LineRow {
     /// The time entries this line charges.
     #[sqlx(skip)]
     pub time_entry_ids: Vec<i64>,
+    /// Percent off the line; or else `discount_amount`, in the minor unit, off in the direction
+    /// of the line's sign.
+    #[schema(value_type = Option<String>)]
+    pub discount_percent: Option<DecimalText>,
+    pub discount_amount: Option<i64>,
     /// On a cancellation invoice: the invoice line it reverses.
     pub cancels_line_id: Option<i64>,
 }

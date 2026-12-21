@@ -21,7 +21,7 @@ use crate::{
     books,
     documents::{
         self, Data, InvoiceType, Kind, LineRow, PartialInvoice, PartialState, Pricing, Row, Status,
-        Unit,
+        Unit, line_net,
     },
     einvoice, layouts,
     money::{MAX_AMOUNT, is_exchange_rate},
@@ -58,6 +58,11 @@ pub struct DocumentInput {
     /// Invoices only: a partial invoice, which takes no time, or the final invoice that deducts
     /// the paid partial invoices of its quote, or else of its project.
     pub(super) invoice_type: Option<InvoiceType>,
+    /// Priced documents other than cancellation invoices: percent off the lines' net total.
+    #[schema(value_type = Option<String>)]
+    pub(super) discount_percent: Option<Decimal>,
+    /// Or else an amount off it, in the minor unit.
+    pub(super) discount_amount: Option<i64>,
     #[serde(default)]
     pub(super) lines: Vec<LineInput>,
 }
@@ -83,6 +88,11 @@ pub struct LineInput {
     /// Cancellation invoices only: the invoice line it reverses; its text and amounts are
     /// taken from that line.
     pub(super) cancels_line_id: Option<i64>,
+    /// Priced documents only: percent off the line.
+    #[schema(value_type = Option<String>)]
+    pub(super) discount_percent: Option<Decimal>,
+    /// Or else an amount off it, in the minor unit, at most its net.
+    pub(super) discount_amount: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -131,6 +141,10 @@ pub struct Document {
     /// The recurring invoice it was drafted from.
     recurring_id: Option<i64>,
     invoice_type: Option<InvoiceType>,
+    /// Percent off the lines' net total; or else `discount_amount`, in the minor unit.
+    #[schema(value_type = Option<String>)]
+    discount_percent: Option<Decimal>,
+    discount_amount: Option<i64>,
     /// A final invoice's partial invoices: deducted when paid, cancelled when issuing it if
     /// unpaid; for a draft, as issuing it now would take them.
     partials: Vec<PartialInvoice>,
@@ -401,6 +415,8 @@ pub async fn follow_up(
             rounding: 0,
             dunning_level: Some(level),
             invoice_type: None,
+            discount_percent: None,
+            discount_amount: None,
             lines: Vec::new(),
             ..original
         };
@@ -430,11 +446,16 @@ pub async fn follow_up(
             .map(|line| Line {
                 unit_price: line.unit_price.filter(|_| priced),
                 vat_rate: line.vat_rate.filter(|_| priced),
+                discount_percent: line.discount_percent.filter(|_| priced),
+                discount_amount: line.discount_amount.filter(|_| priced),
                 time_entry_ids: Vec::new(),
                 ..line
             })
             .collect()
     };
+    // a partial invoice charges a share of the discounted net; a cancellation reverses its lines'
+    // share of the invoice's discount
+    let keeps_discount = priced && !partial && !cancels;
     let draft = Draft {
         kind: input.kind,
         intro: None,
@@ -446,6 +467,8 @@ pub async fn follow_up(
         service_to: source_data.service_to.filter(|_| cancels),
         timesheet: false,
         invoice_type: input.invoice_type,
+        discount_percent: original.discount_percent.filter(|_| keeps_discount),
+        discount_amount: original.discount_amount.filter(|_| keeps_discount),
         lines,
         ..original
     };
@@ -484,6 +507,8 @@ fn advance_lines(quote: &Data, percent: Option<Decimal>) -> Vec<Line> {
                 activity_id: None,
                 time_entry_ids: Vec::new(),
                 cancels_line_id: None,
+                discount_percent: None,
+                discount_amount: None,
             }
         })
         .collect()
@@ -568,8 +593,10 @@ pub(super) async fn insert_draft(
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO document (kind, status, customer_id, project_id, language, currency, title,
          intro, outro, valid_until, pricing, source_id, service_from, service_to, timesheet,
-         rounding, dunning_level, invoice_type, address_id, created_at, updated_at)
-         VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+         rounding, dunning_level, invoice_type, address_id, discount_percent, discount_amount,
+         created_at, updated_at)
+         VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id",
     )
     .bind(draft.kind)
     .bind(draft.customer_id)
@@ -589,6 +616,8 @@ pub(super) async fn insert_draft(
     .bind(draft.dunning_level)
     .bind(draft.invoice_type)
     .bind(draft.address_id)
+    .bind(draft.discount_percent.map(|d| d.to_string()))
+    .bind(draft.discount_amount)
     .bind(at)
     .bind(at)
     .fetch_one(&mut *tx)
@@ -642,8 +671,8 @@ pub async fn put_document(
     sqlx::query(
         "UPDATE document SET customer_id = ?, project_id = ?, language = ?, currency = ?,
          title = ?, intro = ?, outro = ?, valid_until = ?, pricing = ?, service_from = ?,
-         service_to = ?, timesheet = ?, invoice_type = ?, address_id = ?,
-         updated_at = ?
+         service_to = ?, timesheet = ?, invoice_type = ?, address_id = ?, discount_percent = ?,
+         discount_amount = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(draft.customer_id)
@@ -660,6 +689,8 @@ pub async fn put_document(
     .bind(draft.timesheet)
     .bind(draft.invoice_type)
     .bind(draft.address_id)
+    .bind(draft.discount_percent.map(|d| d.to_string()))
+    .bind(draft.discount_amount)
     .bind(now())
     .bind(id)
     .execute(&mut *tx)
@@ -1202,6 +1233,8 @@ pub async fn find(
         layout: row.layout,
         recurring_id: row.recurring_id,
         invoice_type: row.invoice_type,
+        discount_percent: row.discount_percent.map(|d| d.0),
+        discount_amount: row.discount_amount,
         partials,
         file_deleted_at: super::retention::deleted_at(db, &format!("document:{id}")).await?,
         issued_at,
@@ -1231,6 +1264,8 @@ pub struct Draft {
     pub(super) rounding: i64,
     pub(super) dunning_level: Option<i64>,
     pub(super) invoice_type: Option<InvoiceType>,
+    pub(super) discount_percent: Option<Decimal>,
+    pub(super) discount_amount: Option<i64>,
     pub(super) lines: Vec<Line>,
 }
 
@@ -1245,6 +1280,8 @@ pub struct Line {
     pub(super) activity_id: Option<i64>,
     pub(super) time_entry_ids: Vec<i64>,
     pub(super) cancels_line_id: Option<i64>,
+    pub(super) discount_percent: Option<Decimal>,
+    pub(super) discount_amount: Option<i64>,
 }
 
 async fn snapshot(db: &mut SqliteConnection, row: &Row) -> Result<Draft, ApiError> {
@@ -1267,6 +1304,8 @@ async fn snapshot(db: &mut SqliteConnection, row: &Row) -> Result<Draft, ApiErro
         rounding: row.rounding,
         dunning_level: row.dunning_level,
         invoice_type: row.invoice_type,
+        discount_percent: row.discount_percent.map(|d| d.0),
+        discount_amount: row.discount_amount,
         lines: documents::lines(db, row.id)
             .await?
             .into_iter()
@@ -1280,6 +1319,8 @@ async fn snapshot(db: &mut SqliteConnection, row: &Row) -> Result<Draft, ApiErro
                 activity_id: l.activity_id,
                 time_entry_ids: l.time_entry_ids,
                 cancels_line_id: l.cancels_line_id,
+                discount_percent: l.discount_percent.map(|d| d.0),
+                discount_amount: l.discount_amount,
             })
             .collect(),
     })
@@ -1300,8 +1341,9 @@ async fn write_lines(tx: &mut SqliteConnection, id: i64, lines: &[Line]) -> Resu
     for (position, line) in lines.iter().enumerate() {
         let line_id: i64 = sqlx::query_scalar(
             "INSERT INTO document_line (document_id, position, description, quantity, unit,
-             unit_price, vat_rate, project_id, activity_id, cancels_line_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+             unit_price, vat_rate, project_id, activity_id, cancels_line_id, discount_percent,
+             discount_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(id)
         .bind(i64::try_from(position).expect("lines are capped"))
@@ -1313,6 +1355,8 @@ async fn write_lines(tx: &mut SqliteConnection, id: i64, lines: &[Line]) -> Resu
         .bind(line.project_id)
         .bind(line.activity_id)
         .bind(line.cancels_line_id)
+        .bind(line.discount_percent.map(|d| d.to_string()))
+        .bind(line.discount_amount)
         .fetch_one(&mut *tx)
         .await?;
         for entry in &line.time_entry_ids {
@@ -1385,8 +1429,25 @@ pub(super) async fn validate(
         {
             check.fail(&key("quantity"), FieldError::InvalidFormat);
         }
-        if line.unit_price.is_some_and(|p| p.abs() > MAX_AMOUNT) {
+        // EN 16931 BR-27: a price is never negative; a negative quantity credits
+        if line
+            .unit_price
+            .is_some_and(|p| !(0..=MAX_AMOUNT).contains(&p))
+        {
             check.fail(&key("unit_price"), FieldError::InvalidFormat);
+        }
+        check_discount(
+            &mut check,
+            &key("discount_percent"),
+            &key("discount_amount"),
+            input.kind.priced(),
+            line.discount_percent,
+            line.discount_amount,
+        );
+        if let (Some(amount), Some(price)) = (line.discount_amount, line.unit_price)
+            && amount > line_net(line.quantity, price).abs()
+        {
+            check.fail(&key("discount_amount"), FieldError::InvalidFormat);
         }
         if line
             .vat_rate
@@ -1430,8 +1491,18 @@ pub(super) async fn validate(
             activity_id: line.activity_id,
             time_entry_ids: line.time_entry_ids,
             cancels_line_id: line.cancels_line_id,
+            discount_percent: line.discount_percent.map(|d| d.normalize()),
+            discount_amount: line.discount_amount,
         });
     }
+    check_discount(
+        &mut check,
+        "discount_percent",
+        "discount_amount",
+        input.kind.priced() && input.kind != Kind::Cancellation,
+        input.discount_percent,
+        input.discount_amount,
+    );
     let quote = input.kind == Kind::Quote;
     if input
         .valid_until
@@ -1485,10 +1556,30 @@ pub(super) async fn validate(
         rounding: 0,
         dunning_level: None,
         invoice_type: input.invoice_type,
+        discount_percent: input.discount_percent.map(|d| d.normalize()),
+        discount_amount: input.discount_amount,
         lines,
     };
     check.done()?;
     Ok(draft)
+}
+
+fn check_discount(
+    check: &mut Check,
+    percent_key: &str,
+    amount_key: &str,
+    allowed: bool,
+    percent: Option<Decimal>,
+    amount: Option<i64>,
+) {
+    if percent.is_some_and(|p| {
+        !allowed || p <= Decimal::ZERO || p > Decimal::ONE_HUNDRED || p.scale() > 2
+    }) {
+        check.fail(percent_key, FieldError::InvalidFormat);
+    }
+    if amount.is_some_and(|a| !allowed || percent.is_some() || !(1..=MAX_AMOUNT).contains(&a)) {
+        check.fail(amount_key, FieldError::InvalidFormat);
+    }
 }
 
 impl Line {
@@ -1511,6 +1602,8 @@ impl Line {
             activity_id,
             time_entry_ids,
             cancels_line_id: None,
+            discount_percent: None,
+            discount_amount: None,
         }
     }
 }
@@ -1565,6 +1658,8 @@ async fn reversal_lines(
             activity_id: line.activity_id,
             time_entry_ids: Vec::new(),
             cancels_line_id: Some(line.id),
+            discount_percent: line.discount_percent.map(|d| d.0),
+            discount_amount: line.discount_amount,
         });
     }
     if lines.len() != wanted.len() {

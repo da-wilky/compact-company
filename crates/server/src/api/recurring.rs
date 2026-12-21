@@ -392,6 +392,8 @@ async fn write(
             service_to: None,
             timesheet: false,
             invoice_type: None,
+            discount_percent: None,
+            discount_amount: None,
             lines: input.lines,
         },
         None,
@@ -521,6 +523,8 @@ async fn draft(tx: &mut SqliteConnection, row: &Row, date: Date) -> Result<i64, 
             service_to: Some(to.to_string()),
             timesheet: false,
             invoice_type: None,
+            discount_percent: None,
+            discount_amount: None,
             lines: lines
                 .into_iter()
                 .map(|l| LineInput {
@@ -533,6 +537,8 @@ async fn draft(tx: &mut SqliteConnection, row: &Row, date: Date) -> Result<i64, 
                     activity_id: l.activity_id,
                     time_entry_ids: Vec::new(),
                     cancels_line_id: None,
+                    discount_percent: None,
+                    discount_amount: None,
                 })
                 .collect(),
         },
