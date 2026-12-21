@@ -317,7 +317,6 @@ pub struct Data {
     pub business: BusinessData,
     pub customer: CustomerData,
     pub lines: Vec<LineData>,
-    #[serde(default)]
     pub discount: Option<DocumentDiscount>,
     /// One entry per VAT rate, after the document's discount; empty for a document without
     /// prices.
@@ -414,7 +413,6 @@ pub struct LineData {
     /// Percent.
     #[schema(value_type = Option<String>)]
     pub vat_rate: Option<Decimal>,
-    #[serde(default)]
     pub discount: Option<LineDiscount>,
 }
 
