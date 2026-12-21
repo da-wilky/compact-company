@@ -1,7 +1,7 @@
 // The built-in layout for every kind of document.
 #import "/cc.typ"
 
-#let schema = 1
+#let schema = 2
 
 #let muted = luma(95)
 

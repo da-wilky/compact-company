@@ -13,8 +13,9 @@ use crate::{
 };
 
 /// Version of [`Data`], the data layouts receive (ADR 0019); raise it when a field is renamed,
-/// removed or retyped, not when one is added.
-pub const SCHEMA: u32 = 1;
+/// removed or retyped, not when one is added; or when a layout ignoring a new field would print
+/// a document the law finds incomplete (2: discounts).
+pub const SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
@@ -316,7 +317,10 @@ pub struct Data {
     pub business: BusinessData,
     pub customer: CustomerData,
     pub lines: Vec<LineData>,
-    /// One entry per VAT rate; empty for a document without prices.
+    #[serde(default)]
+    pub discount: Option<DocumentDiscount>,
+    /// One entry per VAT rate, after the document's discount; empty for a document without
+    /// prices.
     pub vat: Vec<VatData>,
     pub totals: Option<Totals>,
     /// ISO date.
@@ -404,11 +408,55 @@ pub struct LineData {
     /// Major units; none on an unpriced document or a draft line without a rate.
     #[schema(value_type = Option<String>)]
     pub unit_price: Option<Decimal>,
+    /// After the line's discount.
     #[schema(value_type = Option<String>)]
     pub net: Option<Decimal>,
     /// Percent.
     #[schema(value_type = Option<String>)]
     pub vat_rate: Option<Decimal>,
+    #[serde(default)]
+    pub discount: Option<LineDiscount>,
+}
+
+/// A discount on one line: `net` is `base` less `amount`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct LineDiscount {
+    /// Set when the discount is a percentage.
+    #[schema(value_type = Option<String>)]
+    pub percent: Option<Decimal>,
+    /// Quantity times unit price.
+    #[schema(value_type = String)]
+    pub base: Decimal,
+    /// With the sign of `base`.
+    #[schema(value_type = String)]
+    pub amount: Decimal,
+}
+
+/// A discount on the lines' net total, split by VAT rate (EN 16931 BR-32); the `vat` entries'
+/// nets are already after it.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DocumentDiscount {
+    /// Set when the discount is a percentage.
+    #[schema(value_type = Option<String>)]
+    pub percent: Option<Decimal>,
+    /// The lines' net total.
+    #[schema(value_type = String)]
+    pub base: Decimal,
+    /// With the sign of `base`.
+    #[schema(value_type = String)]
+    pub amount: Decimal,
+    pub vat: Vec<DiscountShare>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DiscountShare {
+    #[schema(value_type = String)]
+    pub rate: Decimal,
+    /// The net of the lines at `rate`.
+    #[schema(value_type = String)]
+    pub base: Decimal,
+    #[schema(value_type = String)]
+    pub amount: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -625,27 +673,63 @@ pub async fn draft_data(
     .await?;
     let priced = row.kind.priced();
     let mut lines = Vec::new();
-    let mut vat: BTreeMap<Decimal, i64> = BTreeMap::new();
+    let mut by_rate: BTreeMap<Decimal, i64> = BTreeMap::new();
+    let mut reversed_lines = Vec::new();
     for (i, line) in self::lines(db, row.id).await?.into_iter().enumerate() {
         let (price, rate) = effective(db, business, &line).await?;
-        let net = price.map(|p| line_net(line.quantity.0, p));
-        if let (true, Some(net)) = (priced, net) {
-            *vat.entry(rate).or_default() += net;
+        let percent = line.discount_percent.map(|d| d.0);
+        let base = price
+            .filter(|_| priced)
+            .map(|p| line_net(line.quantity.0, p));
+        let off = base.map_or(0, |b| discount_off(b, percent, line.discount_amount));
+        let net = base.map(|b| b - off);
+        if let Some(net) = net {
+            *by_rate.entry(rate).or_default() += net;
         }
+        reversed_lines.extend(line.cancels_line_id);
         lines.push(LineData {
             position: u32::try_from(i + 1).expect("lines fit in u32"),
             description: line.description,
             quantity: line.quantity.0,
             unit: line.unit,
             unit_price: price.filter(|_| priced).map(major),
-            net: net.filter(|_| priced).map(major),
+            net: net.map(major),
             vat_rate: priced.then_some(rate),
+            discount: base
+                .filter(|_| percent.is_some() || line.discount_amount.is_some())
+                .map(|b| LineDiscount {
+                    percent,
+                    base: major(b),
+                    amount: major(off),
+                }),
         });
     }
+    let discount = match (row.kind, row.source_id) {
+        (Kind::Cancellation, Some(invoice)) => {
+            reversed_discount(db, row.id, invoice, &by_rate, &reversed_lines).await?
+        }
+        _ if priced => own_discount(
+            &by_rate,
+            row.discount_percent.map(|d| d.0),
+            row.discount_amount,
+        ),
+        _ => None,
+    };
+    // the last cancellation may reverse a rounding remainder at a rate it has no lines at
+    for (rate, _) in discount
+        .iter()
+        .flat_map(|(_, _, shares)| shares.iter().filter(|(_, share)| **share != 0))
+    {
+        by_rate.entry(*rate).or_default();
+    }
     let (service_from, service_to, timesheet) = time_details(db, business, row).await?;
-    let vat: Vec<VatData> = vat
-        .into_iter()
-        .map(|(rate, net)| {
+    let vat: Vec<VatData> = by_rate
+        .iter()
+        .map(|(&rate, &lines)| {
+            let net = lines
+                - discount.as_ref().map_or(0, |(_, _, shares)| {
+                    shares.get(&rate).copied().unwrap_or_default()
+                });
             let tax = round_minor(Decimal::from(net) * rate / Decimal::ONE_HUNDRED);
             VatData {
                 rate,
@@ -654,6 +738,19 @@ pub async fn draft_data(
             }
         })
         .collect();
+    let discount = discount.map(|(percent, amount, shares)| DocumentDiscount {
+        percent,
+        base: major(by_rate.values().sum()),
+        amount: major(amount),
+        vat: by_rate
+            .iter()
+            .map(|(&rate, &base)| DiscountShare {
+                rate,
+                base: major(base),
+                amount: major(shares.get(&rate).copied().unwrap_or_default()),
+            })
+            .collect(),
+    });
     let deductions = match (row.kind, row.source_id) {
         (Kind::Cancellation, Some(invoice)) => reversed_deductions(db, invoice).await?,
         _ => partials(db, row)
@@ -688,6 +785,7 @@ pub async fn draft_data(
         business: BusinessData::from(business),
         customer,
         lines,
+        discount,
         vat,
         totals,
         due_date: row.due_date.clone(),
@@ -702,6 +800,119 @@ pub async fn draft_data(
         invoice_type: row.invoice_type,
         deductions,
     })
+}
+
+/// A document discount: its percentage if it is one, its amount and its share per VAT rate, in
+/// the minor unit with the sign of the lines.
+type Split = (Option<Decimal>, i64, BTreeMap<Decimal, i64>);
+
+/// What a discount takes off `base`, with its sign.
+fn discount_off(base: i64, percent: Option<Decimal>, amount: Option<i64>) -> i64 {
+    match (percent, amount) {
+        (Some(p), _) => round_minor(Decimal::from(base) * p / Decimal::ONE_HUNDRED),
+        (None, Some(a)) => base.signum() * a,
+        (None, None) => 0,
+    }
+}
+
+/// Splits a discount on the lines' net over their VAT rates in proportion; the rate with the
+/// largest net takes the rounding remainder, so the shares add up to the amount.
+fn own_discount(
+    by_rate: &BTreeMap<Decimal, i64>,
+    percent: Option<Decimal>,
+    amount: Option<i64>,
+) -> Option<Split> {
+    let total: i64 = by_rate.values().sum();
+    let wanted = match (percent, amount) {
+        (Some(_), _) => discount_off(total, percent, None),
+        (None, Some(a)) => {
+            if total < 0 {
+                -a
+            } else {
+                a
+            }
+        }
+        (None, None) => return None,
+    };
+    let mut shares: BTreeMap<Decimal, i64> = by_rate
+        .iter()
+        .map(|(&rate, &net)| {
+            let share = if total == 0 {
+                0
+            } else {
+                round_minor(Decimal::from(wanted) * Decimal::from(net) / Decimal::from(total))
+            };
+            (rate, share)
+        })
+        .collect();
+    if let Some((&largest, _)) = by_rate.iter().max_by_key(|(_, net)| net.abs())
+        && total != 0
+    {
+        let others: i64 = shares
+            .iter()
+            .filter(|(r, _)| **r != largest)
+            .map(|(_, s)| s)
+            .sum();
+        shares.insert(largest, wanted - others);
+    }
+    Some((percent, wanted, shares))
+}
+
+/// A cancellation invoice's share of its invoice's discount: per VAT rate in proportion to the
+/// net it reverses, and all that is left once it reverses the invoice's last open lines.
+async fn reversed_discount(
+    db: &mut SqliteConnection,
+    id: i64,
+    invoice: i64,
+    by_rate: &BTreeMap<Decimal, i64>,
+    reversed_lines: &[i64],
+) -> Result<Option<Split>, sqlx::Error> {
+    let minor = |d: Decimal| round_minor(d * Decimal::ONE_HUNDRED);
+    let data: String = sqlx::query_scalar("SELECT data FROM document WHERE id = ?")
+        .bind(invoice)
+        .fetch_one(&mut *db)
+        .await?;
+    let source: Data = serde_json::from_str(&data).expect("issued data parses");
+    let Some(discount) = source.discount else {
+        return Ok(None);
+    };
+    let earlier: Vec<String> = sqlx::query_scalar(
+        "SELECT data FROM document WHERE source_id = ? AND kind = 'cancellation'
+         AND status = 'issued' AND id != ?",
+    )
+    .bind(invoice)
+    .bind(id)
+    .fetch_all(&mut *db)
+    .await?;
+    let mut reversed: BTreeMap<Decimal, i64> = BTreeMap::new();
+    for data in earlier {
+        let data: Data = serde_json::from_str(&data).expect("issued data parses");
+        for share in data.discount.map(|d| d.vat).unwrap_or_default() {
+            *reversed.entry(share.rate).or_default() += minor(share.amount);
+        }
+    }
+    let open: Vec<i64> = sqlx::query_scalar("SELECT id FROM billed_line WHERE document_id = ?")
+        .bind(invoice)
+        .fetch_all(&mut *db)
+        .await?;
+    let last = open.iter().all(|line| reversed_lines.contains(line));
+    let shares: BTreeMap<Decimal, i64> = discount
+        .vat
+        .iter()
+        .map(|share| {
+            let (amount, base) = (minor(share.amount), minor(share.base));
+            let lines = by_rate.get(&share.rate).copied().unwrap_or_default();
+            let part = if last {
+                -(amount + reversed.get(&share.rate).copied().unwrap_or_default())
+            } else if base == 0 {
+                0
+            } else {
+                round_minor(Decimal::from(amount) * Decimal::from(lines) / Decimal::from(base))
+            };
+            (share.rate, part)
+        })
+        .collect();
+    Ok(Some((discount.percent, shares.values().sum(), shares)))
 }
 
 /// Where a partial invoice stands for its final invoice.
@@ -914,6 +1125,25 @@ pub fn missing(data: &Data) -> BTreeMap<String, FieldError> {
         if data.kind.priced() && line.unit_price.is_none() {
             missing.insert(format!("lines.{i}.unit_price"), FieldError::Required);
         }
+        // an amount is checked against the hourly rate only once it resolves
+        if line
+            .discount
+            .as_ref()
+            .is_some_and(|d| d.amount.abs() > d.base.abs())
+        {
+            missing.insert(
+                format!("lines.{i}.discount_amount"),
+                FieldError::InvalidFormat,
+            );
+        }
+    }
+    if data.kind != Kind::Cancellation
+        && data
+            .discount
+            .as_ref()
+            .is_some_and(|d| d.amount.abs() > d.base.abs())
+    {
+        missing.insert("discount_amount".to_owned(), FieldError::InvalidFormat);
     }
     missing
 }
@@ -938,8 +1168,13 @@ fn sample_amounts(kind: Kind, language: Language, small_business: bool) -> Data 
             quantity: d("12.5"),
             unit: Unit::Hour,
             unit_price: Some(d("95.00")),
-            net: Some(d("1187.50")),
+            net: Some(d("1068.75")),
             vat_rate: Some(if small_business { d("0") } else { d("19") }),
+            discount: Some(LineDiscount {
+                percent: Some(d("10")),
+                base: d("1187.50"),
+                amount: d("118.75"),
+            }),
         },
         LineData {
             position: 2,
@@ -949,30 +1184,45 @@ fn sample_amounts(kind: Kind, language: Language, small_business: bool) -> Data 
             unit_price: Some(d("15.50")),
             net: Some(d("46.50")),
             vat_rate: Some(if small_business { d("0") } else { d("7") }),
+            discount: None,
         },
     ];
-    let vat = if small_business {
-        vec![VatData {
-            rate: d("0"),
-            net: d("1234.00"),
-            tax: d("0.00"),
-        }]
-    } else {
-        vec![
+    let mut by_rate: BTreeMap<Decimal, i64> = BTreeMap::new();
+    for line in &lines {
+        *by_rate
+            .entry(line.vat_rate.unwrap_or_default())
+            .or_default() += round_minor(line.net.unwrap_or_default() * Decimal::ONE_HUNDRED);
+    }
+    let (_, off, shares) = own_discount(&by_rate, Some(d("5")), None).expect("a discount is set");
+    let vat: Vec<VatData> = by_rate
+        .iter()
+        .map(|(&rate, &lines)| {
+            let net = lines - shares[&rate];
             VatData {
-                rate: d("7"),
-                net: d("46.50"),
-                tax: d("3.26"),
-            },
-            VatData {
-                rate: d("19"),
-                net: d("1187.50"),
-                tax: d("225.63"),
-            },
-        ]
-    };
+                rate,
+                net: major(net),
+                tax: major(round_minor(
+                    Decimal::from(net) * rate / Decimal::ONE_HUNDRED,
+                )),
+            }
+        })
+        .collect();
+    let net: Decimal = vat.iter().map(|v| v.net).sum();
     let tax: Decimal = vat.iter().map(|v| v.tax).sum();
     let priced = kind.priced();
+    let discount = priced.then(|| DocumentDiscount {
+        percent: Some(d("5")),
+        base: major(by_rate.values().sum()),
+        amount: major(off),
+        vat: by_rate
+            .iter()
+            .map(|(&rate, &base)| DiscountShare {
+                rate,
+                base: major(base),
+                amount: major(shares[&rate]),
+            })
+            .collect(),
+    });
     Data {
         schema: SCHEMA,
         kind,
@@ -1027,15 +1277,17 @@ fn sample_amounts(kind: Kind, language: Language, small_business: bool) -> Data 
                     unit_price: None,
                     net: None,
                     vat_rate: None,
+                    discount: None,
                     ..l
                 })
                 .collect()
         },
+        discount,
         vat: if priced { vat } else { Vec::new() },
         totals: priced.then(|| Totals {
-            net: d("1234.00"),
+            net,
             tax,
-            gross: d("1234.00") + tax,
+            gross: net + tax,
             prepaid: None,
             due: None,
         }),
@@ -1215,6 +1467,18 @@ pub fn sample(kind: Kind, language: Language, small_business: bool) -> Data {
         for line in &mut data.lines {
             line.quantity = -line.quantity;
             line.net = line.net.map(|n| -n);
+            if let Some(discount) = &mut line.discount {
+                discount.base = -discount.base;
+                discount.amount = -discount.amount;
+            }
+        }
+        if let Some(discount) = &mut data.discount {
+            discount.base = -discount.base;
+            discount.amount = -discount.amount;
+            for share in &mut discount.vat {
+                share.base = -share.base;
+                share.amount = -share.amount;
+            }
         }
         for group in &mut data.vat {
             group.net = -group.net;

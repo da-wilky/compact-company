@@ -9,7 +9,7 @@ use typst::{foundations::Bytes, text::Font};
 const LAYOUT: &str = r#"
 #import "/cc.typ"
 #import "@preview/stamp:0.1.0": stamp
-#let schema = 1
+#let schema = 2
 #let render(data) = {
   set text(font: "DejaVu Sans Mono", size: 8pt)
   stamp[CUSTOM]
@@ -136,7 +136,7 @@ async fn an_uploaded_layout_renders_one_customers_invoices_and_the_others_keep_t
             "POST",
             "/api/layouts",
             &upload(
-                "#import \"/cc.typ\"\n#let schema = 1\n#let render(data) = cc.address(data.customer).join(linebreak())",
+                "#import \"/cc.typ\"\n#let schema = 2\n#let render(data) = cc.address(data.customer).join(linebreak())",
             ),
         )
         .await;

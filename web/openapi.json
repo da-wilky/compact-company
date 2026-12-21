@@ -8374,6 +8374,26 @@
         },
         "additionalProperties": false
       },
+      "DiscountShare": {
+        "type": "object",
+        "required": [
+          "rate",
+          "base",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string",
+            "description": "The net of the lines at `rate`."
+          },
+          "rate": {
+            "type": "string"
+          }
+        }
+      },
       "DisposalInput": {
         "type": "object",
         "required": [
@@ -8691,6 +8711,16 @@
             },
             "description": "A final invoice's paid partial invoices, deducted with their VAT (§ 14 Abs. 5 UStG)."
           },
+          "discount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "due_date": {
             "type": [
               "string",
@@ -8842,7 +8872,39 @@
             "items": {
               "$ref": "#/components/schemas/VatData"
             },
-            "description": "One entry per VAT rate; empty for a document without prices."
+            "description": "One entry per VAT rate, after the document's discount; empty for a document without\nprices."
+          }
+        }
+      },
+      "DocumentDiscount": {
+        "type": "object",
+        "description": "A discount on the lines' net total, split by VAT rate (EN 16931 BR-32); the `vat` entries'\nnets are already after it.",
+        "required": [
+          "base",
+          "amount",
+          "vat"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "With the sign of `base`."
+          },
+          "base": {
+            "type": "string",
+            "description": "The lines' net total."
+          },
+          "percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when the discount is a percentage."
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountShare"
+            }
           }
         }
       },
@@ -9086,11 +9148,22 @@
           "description": {
             "type": "string"
           },
+          "discount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LineDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "net": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "After the line's discount."
           },
           "position": {
             "type": "integer",
@@ -10110,6 +10183,31 @@
           "updated_at": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "LineDiscount": {
+        "type": "object",
+        "description": "A discount on one line: `net` is `base` less `amount`.",
+        "required": [
+          "base",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "With the sign of `base`."
+          },
+          "base": {
+            "type": "string",
+            "description": "Quantity times unit price."
+          },
+          "percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when the discount is a percentage."
           }
         }
       },

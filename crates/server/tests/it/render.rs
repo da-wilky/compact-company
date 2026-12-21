@@ -48,7 +48,7 @@ fn the_built_in_layout_shows_a_final_invoices_deductions() {
 #[test]
 fn the_built_in_layout_shows_every_mandatory_detail_in_both_languages() {
     for kind in KINDS {
-        for (language, total) in [(Language::De, "1.462,89"), (Language::En, "1,462.89")] {
+        for (language, total) in [(Language::De, "1.255,49"), (Language::En, "1,255.49")] {
             for small_business in [false, true] {
                 let data = sample(kind, language, small_business);
                 let rendered = render::render(&Layout::built_in(), &data, &[])
@@ -72,7 +72,7 @@ fn a_layout_that_leaves_out_a_mandatory_detail_is_caught() {
     let layout = Layout {
         source: r#"
             #import "/cc.typ"
-            #let schema = 1
+            #let schema = 2
             #let render(data) = {
               cc.address(data.business).join(linebreak())
               cc.address(data.customer).join(linebreak())
