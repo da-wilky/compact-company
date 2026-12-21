@@ -39,6 +39,7 @@
 		{ href: '/todos', label: t('todos.title'), icon: 'todos', roles: ['owner', 'staff'], group: 'main' },
 		{ href: '/time', label: t('time.title'), icon: 'time', roles: ['owner', 'staff'], group: 'main' },
 		{ href: '/customers', label: t('customers.title'), icon: 'customers', roles: all, group: 'main' },
+		{ href: '/projects', label: t('projects.title'), icon: 'projects', roles: ['owner', 'staff'], group: 'main' },
 		{ href: '/documents', label: t('documents.title'), icon: 'documents', roles: ['owner', 'accountant'], group: 'main' },
 		{ href: '/income', label: t('simple.income'), icon: 'open_items', roles: ['owner'], group: 'main', mode: 'simple' },
 		{ href: '/receipts', label: t(simple ? 'simple.expenses' : 'receipts.title'), icon: 'receipts', roles: ['owner', 'accountant'], group: 'main' },

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api, call, type ApiError, type Schemas } from '#lib/api/index.ts';
 	import Board from '#lib/components/Board.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
@@ -24,7 +25,7 @@
 	let statuses = $state<Schemas['Status'][]>([]);
 	let projects = $state<Schemas['Project'][]>([]);
 	let assignees = $state<Schemas['Assignee'][]>([]);
-	let project = $state('');
+	let project = $state(page.url.searchParams.get('project') ?? '');
 	let mine = $state(false);
 	let overdue = $state(false);
 	let showDone = $state(false);

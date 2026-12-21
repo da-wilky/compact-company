@@ -2265,6 +2265,67 @@
         }
       }
     },
+    "/api/hours": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "summary": "Everyone's time per project and todo, split by what has been invoiced and paid.",
+        "operationId": "list_hours",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "todo_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hours"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invitation": {
       "post": {
         "tags": [
@@ -9692,6 +9753,60 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "Hours": {
+        "type": "object",
+        "required": [
+          "customer_id",
+          "project_id",
+          "tracked",
+          "billable",
+          "paid",
+          "invoiced"
+        ],
+        "properties": {
+          "billable": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds charged on billable entries."
+          },
+          "customer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiced": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Billable seconds on a draft or an issued invoice not yet fully paid."
+          },
+          "paid": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Billable seconds on fully paid invoices."
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "todo_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "todo_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tracked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds tracked, finished entries only."
           }
         }
       },

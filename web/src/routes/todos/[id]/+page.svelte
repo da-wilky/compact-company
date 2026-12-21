@@ -5,7 +5,8 @@
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import { openTimer } from '#lib/timers.svelte.ts';
+	import { loadHours, seesHours, total, unpaid } from '#lib/hours.ts';
+	import { clock, openTimer } from '#lib/timers.svelte.ts';
 	import TodoForm from '#lib/components/TodoForm.svelte';
 	import { dueLabel, formatDay } from '#lib/dates.ts';
 	import { i18n, t } from '#lib/i18n.svelte.ts';
@@ -22,6 +23,7 @@
 	let editing = $state(false);
 	let deleting = $state(false);
 	let comment = $state('');
+	let hours = $state<Schemas['Hours'][]>([]);
 	let error = $state<ApiError>();
 
 	loadWork().then((work) => ({ statuses, projects, assignees } = work));
@@ -33,8 +35,8 @@
 	}
 
 	$effect(() => {
-		id;
 		load();
+		loadHours({ todo_id: id }).then((rows) => (hours = rows));
 	});
 
 	async function setStatus(statusId: number) {
@@ -139,6 +141,17 @@
 				<dd>{todo.assignee_name ?? t('todos.nobody')}</dd>
 				<dt>{t('term.customer')}</dt>
 				<dd><a href="/customers/{todo.customer_id}">{todo.customer_name}</a></dd>
+				<dt>{t('term.project')}</dt>
+				<dd><a href="/projects/{todo.project_id}">{todo.project_name}</a></dd>
+				{#if seesHours()}
+					{@const h = total(hours)}
+					<dt>{t('hours.spent')}</dt>
+					<dd>{clock(h.tracked)}</dd>
+					<dt>{t('hours.paid')}</dt>
+					<dd>{clock(h.paid)}</dd>
+					<dt>{t('hours.unpaid')}</dt>
+					<dd>{clock(unpaid(h))}</dd>
+				{/if}
 			</dl>
 		</aside>
 	</div>

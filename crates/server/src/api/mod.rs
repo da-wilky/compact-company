@@ -157,6 +157,7 @@ pub fn routes() -> OpenApiRouter<Arc<App>> {
         ))
         .routes(routes!(billing::add_time))
         .routes(routes!(billing::list_unbilled))
+        .routes(routes!(billing::list_hours))
         .routes(routes!(books::get_books, books::start_books))
         .routes(routes!(books::list_accounts, books::create_account))
         .routes(routes!(books::put_account))
