@@ -55,13 +55,11 @@
 				· {t(project.billable ? 'projects.billable' : 'projects.not_billable')}
 			</p>
 		</div>
-		{#if works}
+		{#if works && !project.closed}
 			<div class="row">
-				{#if !project.closed}
-					<button class="primary" onclick={() => openTimer({ project_id: id })}>
-						<Icon name="play" size={16} />{t('time.start')}
-					</button>
-				{/if}
+				<button class="primary" onclick={() => openTimer({ project_id: id })}>
+					<Icon name="play" size={16} />{t('time.start')}
+				</button>
 				<a class="button" href="/todos?project={id}">{t('todos.title')}</a>
 			</div>
 		{/if}
