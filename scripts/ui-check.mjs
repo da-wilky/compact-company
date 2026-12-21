@@ -340,7 +340,8 @@ try {
 	const invoice = await api('POST', '/api/documents', {
 		kind: 'invoice',
 		customer_id: krume.id,
-		lines: [{ description: 'Wartung im Oktober', quantity: '2.5', unit: 'hour', unit_price: 8500 }]
+		discount_percent: '5',
+		lines: [{ description: 'Wartung im Oktober', quantity: '2.5', unit: 'hour', unit_price: 8500, discount_amount: 2500 }]
 	});
 	const paidDay = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 	const paidStart = Date.parse(`${paidDay}T09:00:00Z`) / 1000;
@@ -355,7 +356,8 @@ try {
 		kind: 'invoice',
 		customer_id: krume.id,
 		timesheet: true,
-		lines: [{ description: 'Lizenz Kassensystem', quantity: '1', unit: 'piece', unit_price: 49000 }]
+		discount_amount: 4000,
+		lines: [{ description: 'Lizenz Kassensystem', quantity: '1', unit: 'piece', unit_price: 49000, discount_percent: '10' }]
 	});
 	await api('POST', `/api/documents/${issuedInvoice.id}/issue`);
 	await api('POST', `/api/documents/${issuedInvoice.id}/payments`, { date: '2026-11-01', amount: 20000 });

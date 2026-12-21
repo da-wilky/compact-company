@@ -6,7 +6,7 @@ Done when: discounts are stored, validated, copied to follow-ups and reversed by
 - [x] Computation: line nets after line discount, global discount split per VAT rate, cancellation share; layout data schema 2; tests incl. booking
 - [x] E-invoice: line and document allowances; sample data with discounts; KoSIT passes
 - [x] Built-in layouts render discounts
-- [ ] Web: editor inputs and totals; ui-check screen
+- [x] Web: editor inputs and totals; ui-check screen
 - [x] swilk layout (corporate-design) renders discounts
 - [x] Docs: ADR, ADR 0019 amendment, glossary, plan
 ## Decisions

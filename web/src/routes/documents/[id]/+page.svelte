@@ -12,11 +12,13 @@
 	import Segmented from '#lib/components/Segmented.svelte';
 	import {
 		decimalInput,
+		discountInput,
 		docLabel,
 		formatAmount,
 		kindLabel,
 		missingLabel,
 		parseDecimal,
+		parseDiscount,
 		units,
 		type Kind
 	} from '#lib/documents.ts';
@@ -39,6 +41,7 @@
 		activity_id: number | null;
 		time_entry_ids: number[];
 		cancels_line_id: number | null;
+		discount: string;
 	};
 
 	const id = $derived(Number(page.params.id));
@@ -62,6 +65,7 @@
 	let serviceTo = $state('');
 	let timesheet = $state(false);
 	let lines = $state<EditLine[]>([]);
+	let discount = $state('');
 	let dirty = $state(false);
 
 	let customers = $state<Schemas['Customer'][]>([]);
@@ -93,8 +97,10 @@
 			project_id: line.project_id ?? null,
 			activity_id: line.activity_id ?? null,
 			time_entry_ids: line.time_entry_ids,
-			cancels_line_id: line.cancels_line_id ?? null
+			cancels_line_id: line.cancels_line_id ?? null,
+			discount: discountInput(line.discount_percent, line.discount_amount, next.currency)
 		}));
+		discount = discountInput(next.discount_percent, next.discount_amount, next.currency);
 		dirty = false;
 		issueError = undefined;
 	}
@@ -123,7 +129,16 @@
 
 	function body(): Schemas['DocumentInput'] | undefined {
 		if (!doc) return;
-		const parsed = lines.map((line) => ({
+		const fields: Record<string, Schemas['FieldError']> = {};
+		const off = (text: string, key: string) => {
+			const parsed = parseDiscount(text, doc!.currency);
+			if (typeof parsed === 'number') {
+				fields[key] = 'invalid_format';
+				return { discount_percent: null, discount_amount: null };
+			}
+			return parsed;
+		};
+		const parsed = lines.map((line, i) => ({
 			description: line.description,
 			quantity: parseDecimal(line.quantity),
 			unit: line.unit,
@@ -132,9 +147,10 @@
 			project_id: line.project_id,
 			activity_id: line.activity_id,
 			time_entry_ids: line.time_entry_ids,
-			cancels_line_id: line.cancels_line_id
+			cancels_line_id: line.cancels_line_id,
+			...off(line.discount, `lines.${i}.discount_amount`)
 		}));
-		const fields: Record<string, Schemas['FieldError']> = {};
+		const total = off(discount, 'discount_amount');
 		parsed.forEach((line, i) => {
 			if (line.quantity == null || Number.isNaN(line.quantity)) fields[`lines.${i}.quantity`] = 'invalid_format';
 			if (Number.isNaN(line.unit_price)) fields[`lines.${i}.unit_price`] = 'invalid_format';
@@ -159,6 +175,7 @@
 			service_to: doc.kind === 'invoice' ? serviceTo || null : null,
 			timesheet: doc.kind === 'invoice' && timesheet,
 			invoice_type: doc.invoice_type ?? null,
+			...total,
 			lines: parsed as Schemas['LineInput'][]
 		};
 	}
@@ -269,7 +286,8 @@
 			project_id: projectId,
 			activity_id: null,
 			time_entry_ids: [],
-			cancels_line_id: null
+			cancels_line_id: null,
+			discount: ''
 		});
 		dirty = true;
 	}
@@ -436,6 +454,8 @@
 		owner && doc?.status === 'issued' && (doc.kind !== 'quote' || doc.quote_state === 'accepted')
 	);
 	const fieldError = (key: string) => error?.fields?.[key] as Schemas['FieldError'] | undefined;
+	const discountLabel = (d: { percent?: string | null }) =>
+		d.percent != null ? t('documents.discount_percent', { percent: decimalInput(d.percent) }) : t('documents.discount');
 	const missing = $derived(Object.keys(issueError?.fields ?? doc?.missing ?? {}));
 	const unitLabel = (unit: Schemas['Unit']) => t(`documents.unit.${unit}`);
 </script>
@@ -674,6 +694,9 @@
 								<Field label={t('documents.vat')} error={fieldError(`lines.${i}.vat_rate`)}>
 									<input inputmode="decimal" bind:value={line.vat} placeholder={doc.data.business.small_business ? '0' : '19'} />
 								</Field>
+								<Field label={t('documents.discount')} error={fieldError(`lines.${i}.discount_amount`) ?? fieldError(`lines.${i}.discount_percent`)}>
+									<input inputmode="decimal" bind:value={line.discount} placeholder={t('documents.discount_placeholder')} />
+								</Field>
 								<Field label={t('term.project')}>
 									<select bind:value={line.project_id}>
 										<option value={null}>–</option>
@@ -705,6 +728,17 @@
 							<button type="button" class="ghost" onclick={openTime}><Icon name="time" size={18} />{t('documents.add_time')}</button>
 						{/if}
 					</div>
+					{#if priced}
+						<div class="discount">
+							<Field
+								label={t('documents.discount_total')}
+								error={fieldError('discount_amount') ?? fieldError('discount_percent')}
+								note={t('documents.discount_note')}
+							>
+								<input inputmode="decimal" bind:value={discount} placeholder={t('documents.discount_placeholder')} />
+							</Field>
+						</div>
+					{/if}
 					{/if}
 				</div>
 				{/if}
@@ -746,7 +780,7 @@
 						<tbody>
 							{#each doc.data.lines as line (line.position)}
 								<tr>
-									<td class="pre">{line.description}</td>
+									<td class="pre">{line.description}{#if line.discount}<br /><small class="muted">{discountLabel(line.discount)}: {formatAmount(String(-Number(line.discount.amount)), doc.currency)}</small>{/if}</td>
 									<td class="num">{decimalInput(line.quantity)} {unitLabel(line.unit)}</td>
 									{#if doc.data.totals}
 										<td class="num wide-only">{formatAmount(line.unit_price, doc.currency)}</td>
@@ -760,6 +794,17 @@
 				{/if}
 				{#if doc.data.totals}
 					<dl class="totals">
+						{#if doc.data.discount}
+							{@const d = doc.data.discount}
+							<dt>{t('documents.lines_total')}</dt><dd>{formatAmount(d.base, doc.currency)}</dd>
+							<dt>{discountLabel(d)}</dt><dd>{formatAmount(String(-Number(d.amount)), doc.currency)}</dd>
+							{#if d.vat.length > 1}
+								{#each d.vat as share (share.rate)}
+									<dt class="muted sub">{t('documents.discount_at', { rate: decimalInput(share.rate) })}</dt>
+									<dd class="muted sub">{formatAmount(String(-Number(share.amount)), doc.currency)}</dd>
+								{/each}
+							{/if}
+						{/if}
 						<dt>{t('documents.net')}</dt><dd>{formatAmount(doc.data.totals.net, doc.currency)}</dd>
 						{#each doc.data.vat.filter((v) => Number(v.rate) > 0) as group (group.rate)}
 							<dt>{t('documents.vat_at', { rate: decimalInput(group.rate) })}</dt><dd>{formatAmount(group.tax, doc.currency)}</dd>
@@ -993,6 +1038,10 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius, 0.5rem);
 		align-items: start;
+	}
+	.discount {
+		max-width: 18rem;
+		margin-top: 0.75rem;
 	}
 	.description {
 		grid-column: 1 / -1;

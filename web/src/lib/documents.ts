@@ -1,5 +1,6 @@
 import type { Schemas } from '#lib/api/index.ts';
 import { i18n, t } from '#lib/i18n.svelte.ts';
+import { moneyInput, parseMoney } from '#lib/money.ts';
 
 export type Kind = Schemas['DocumentKind'];
 
@@ -50,6 +51,22 @@ export function parseDecimal(text: string): string | null | typeof NaN {
 }
 
 export const units: Schemas['Unit'][] = ['hour', 'day', 'month', 'piece', 'lump_sum'];
+
+/** A discount as the user would type it: `10 %` for a percentage, else an amount. */
+export function discountInput(percent: string | null | undefined, amount: number | null | undefined, currency: string): string {
+	return percent != null ? `${decimalInput(percent)} %` : moneyInput(amount, currency);
+}
+
+/** Reads a typed discount: a percentage when it ends in `%`; `NaN` when invalid. */
+export function parseDiscount(text: string, currency: string): { discount_percent: string | null; discount_amount: number | null } | typeof NaN {
+	const plain = text.trim();
+	if (plain.endsWith('%')) {
+		const percent = parseDecimal(plain.slice(0, -1));
+		return typeof percent === 'string' ? { discount_percent: percent, discount_amount: null } : NaN;
+	}
+	const amount = parseMoney(plain, currency);
+	return Number.isNaN(amount) ? NaN : { discount_percent: null, discount_amount: amount };
+}
 
 /** What a missing or unshown field means for the person issuing the document. */
 export function missingLabel(key: string): string {
