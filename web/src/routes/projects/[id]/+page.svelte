@@ -95,7 +95,7 @@
 							{#each rows as row (row.id)}
 								<tr class:done={row.done}>
 									<td data-label={t('term.todo')}>
-										{#if row.id != null && works}<a href="/todos/{row.id}">{row.title}</a>{:else}{row.title}{/if}
+										<span class="title">{#if row.id != null && works}<a href="/todos/{row.id}">{row.title}</a>{:else}{row.title}{/if}</span>
 									</td>
 									{#if seesHours()}
 										<td class="num" data-label={t('hours.spent')}>{clock(row.hours?.tracked ?? 0)}</td>
@@ -125,11 +125,11 @@
 		color: var(--text);
 		font-weight: 500;
 	}
-	.done td:first-child {
+	.done .title {
 		color: var(--muted);
 		text-decoration: line-through;
 	}
-	.done td:first-child a {
+	.done .title a {
 		color: inherit;
 	}
 	.num {

@@ -342,7 +342,15 @@ try {
 		customer_id: krume.id,
 		lines: [{ description: 'Wartung im Oktober', quantity: '2.5', unit: 'hour', unit_price: 8500 }]
 	});
+	const paidDay = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+	const paidStart = Date.parse(`${paidDay}T09:00:00Z`) / 1000;
+	await api('POST', '/api/time', { project_id: relaunch.id, todo_id: todos[3].id, started_at: paidStart, ended_at: paidStart + 7200 });
+	const paidTime = await api('POST', '/api/documents', { kind: 'invoice', customer_id: krume.id, project_id: relaunch.id });
+	await api('POST', `/api/documents/${paidTime.id}/time`, { from: paidDay, to: paidDay, group: 'todo' });
+	const issuedTime = await api('POST', `/api/documents/${paidTime.id}/issue`);
+	await api('POST', `/api/documents/${paidTime.id}/payments`, { date: issuedTime.issue_date, amount: issuedTime.amount_due.minor });
 	await api('POST', `/api/documents/${invoice.id}/time`, { group: 'todo', rounding: 15 });
+	await api('POST', '/api/time', { project_id: relaunch.id, todo_id: todos[5].id, started_at: earlier - 9000, ended_at: earlier - 6300 });
 	const issuedInvoice = await api('POST', '/api/documents', {
 		kind: 'invoice',
 		customer_id: krume.id,
@@ -516,6 +524,8 @@ try {
 	await screen('document-final', `${origin}/documents/${finalDraft.id}`);
 	await screen('customers', `${origin}/customers`);
 	await screen('customer', `${origin}/customers/${krume.id}`);
+	await screen('projects', `${origin}/projects`);
+	await screen('project', `${origin}/projects/${relaunch.id}`);
 	await screen('customer-edit', `${origin}/customers/${krume.id}`, () => click('.page-head .row button'));
 	await screen('activities', `${origin}/activities`);
 	await screen('statuses', `${origin}/statuses`);
