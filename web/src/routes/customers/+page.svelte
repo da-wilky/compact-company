@@ -4,13 +4,18 @@
 	import CustomerForm from '#lib/components/CustomerForm.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
+	import { loadHours, seesHours, totalsBy, unpaid } from '#lib/hours.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { clock } from '#lib/timers.svelte.ts';
 
 	const owner = $derived(session.view?.user?.role === 'owner');
 	let archived = $state(false);
 	let customers = $state<Schemas['Customer'][]>([]);
+	let hours = $state<Schemas['Hours'][]>([]);
+	const byCustomer = $derived(totalsBy(hours, (row) => row.customer_id));
+	loadHours().then((rows) => (hours = rows));
 	let search = $state('');
 	let creating = $state(false);
 	let error = $state<ApiError>();
@@ -63,6 +68,10 @@
 						<th>{t('customers.name')}</th>
 						<th>{t('term.hourly_rate')}</th>
 						<th>{t('customers.email')}</th>
+						{#if seesHours()}
+							<th class="num">{t('hours.spent')}</th>
+							<th class="num">{t('hours.unpaid')}</th>
+						{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -74,6 +83,11 @@
 								{customer.hourly_rate == null ? '–' : formatMoney(customer.hourly_rate, customer.currency)}
 							</td>
 							<td data-label={t('customers.email')}>{customer.email ?? '–'}</td>
+							{#if seesHours()}
+								{@const h = byCustomer.get(customer.id)}
+								<td class="num" data-label={t('hours.spent')}>{clock(h?.tracked ?? 0)}</td>
+								<td class="num" data-label={t('hours.unpaid')}>{clock(h ? unpaid(h) : 0)}</td>
+							{/if}
 						</tr>
 					{/each}
 				</tbody>
@@ -102,5 +116,9 @@
 	a {
 		color: var(--text);
 		font-weight: 500;
+	}
+	.num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
 	}
 </style>

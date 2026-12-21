@@ -4,7 +4,10 @@
 	import CustomerForm from '#lib/components/CustomerForm.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import HoursSummary from '#lib/components/HoursSummary.svelte';
 	import ProjectForm from '#lib/components/ProjectForm.svelte';
+	import { loadHours, seesHours, total, totalsBy, unpaid } from '#lib/hours.ts';
+	import { clock } from '#lib/timers.svelte.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { addressLines } from '#lib/addresses.ts';
 	import { contactName } from '#lib/contacts.ts';
@@ -55,6 +58,12 @@
 	$effect(() => {
 		showArchived;
 		loadProjects();
+	});
+
+	let hours = $state<Schemas['Hours'][]>([]);
+	const byProject = $derived(totalsBy(hours, (row) => row.project_id));
+	$effect(() => {
+		loadHours({ customer_id: id }).then((rows) => (hours = rows));
 	});
 
 	function editProject(project?: Schemas['Project']) {
@@ -145,6 +154,14 @@
 		{/if}
 	</section>
 
+	{#if seesHours()}
+		<section class="card stack">
+			<h2>{t('hours.title')}</h2>
+			<HoursSummary hours={total(hours)} />
+			<p class="muted">{t('hours.intro')}</p>
+		</section>
+	{/if}
+
 	<section class="card stack">
 		<div class="row">
 			<h2>{t('projects.title')}</h2>
@@ -160,12 +177,16 @@
 				{#each projects as project (project.id)}
 					<li>
 						<div>
-							<strong>{project.name}</strong>
+							<a href="/projects/{project.id}"><strong>{project.name}</strong></a>
 							<small class="muted">
 								{project.hourly_rate == null
 									? t('projects.uses_customer_rate')
 									: formatMoney(project.hourly_rate, project.currency)}
 								· {t(project.billable ? 'projects.billable' : 'projects.not_billable')}
+								{#if seesHours()}
+									{@const h = byProject.get(project.id)}
+									· {t('hours.spent')} {clock(h?.tracked ?? 0)} · {t('hours.unpaid')} {clock(h ? unpaid(h) : 0)}
+								{/if}
 							</small>
 						</div>
 						{#if owner}
@@ -190,6 +211,9 @@
 {/if}
 
 <style>
+	.list a {
+		color: var(--text);
+	}
 	.muted a {
 		color: inherit;
 	}
