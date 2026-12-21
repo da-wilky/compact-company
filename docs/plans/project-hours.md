@@ -4,7 +4,7 @@ Done when: `GET /api/hours` returns tracked/billable/paid/invoiced seconds per p
 ## Steps
 - [x] API: `GET /api/hours` per (project, task) with tracked, billable, paid and invoiced seconds; integration test
 - [x] Web: Projects nav item and `/projects` list with hours
-- [ ] Web: `/projects/[id]` with totals and per-task hours; todos page takes `?project=`
+- [x] Web: `/projects/[id]` with totals and per-task hours; todos page takes `?project=`
 - [ ] Web: hours on customers list, customer page and task page
 - [ ] ui-check: seed paid time, screenshot the new pages
 ## Decisions
