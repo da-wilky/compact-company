@@ -19,6 +19,11 @@ const LAYOUT: &str = r#"
   for line in cc.legal(data) [#line \ ]
   if data.service_from != none [#cc.date(data, data.service_from) – #cc.date(data, data.service_to) \ ]
   for line in data.lines [#line.description #cc.number(data, line.quantity) \ ]
+  for line in data.lines.filter(l => l.discount != none) [#cc.amount(data, line.discount.amount) \ ]
+  if data.discount != none {
+    [#cc.amount(data, data.discount.amount) \ ]
+    for share in data.discount.vat [#cc.amount(data, share.amount) \ ]
+  }
   if data.totals != none [#cc.amount(data, data.totals.net) #cc.amount(data, data.totals.gross) \ ]
   for group in data.vat [#cc.percent(data, group.rate) #cc.amount(data, group.tax) \ ]
   for d in data.deductions {

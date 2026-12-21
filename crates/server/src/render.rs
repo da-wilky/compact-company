@@ -400,6 +400,21 @@ pub fn mandatory(data: &Data) -> Vec<(String, Vec<String>)> {
             &format!("lines.{i}.quantity"),
             vec![number(line.quantity, lang)],
         );
+        // § 14 Abs. 4 Nr. 7 UStG: every discount the price does not already include
+        if let Some(discount) = &line.discount {
+            need(
+                &format!("lines.{i}.discount"),
+                vec![amount(discount.amount.abs(), lang)],
+            );
+        }
+    }
+    if let Some(discount) = &data.discount {
+        need("discount", vec![amount(discount.amount.abs(), lang)]);
+        if discount.vat.len() > 1 && !b.small_business {
+            for share in &discount.vat {
+                need("discount.vat", vec![amount(share.amount.abs(), lang)]);
+            }
+        }
     }
     if let Some((from, to)) = data.service_from.as_deref().zip(data.service_to.as_deref()) {
         need("service_period", vec![date(from, lang)]);
