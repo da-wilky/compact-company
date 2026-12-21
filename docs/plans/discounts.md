@@ -7,10 +7,11 @@ Done when: discounts are stored, validated, copied to follow-ups and reversed by
 - [x] E-invoice: line and document allowances; sample data with discounts; KoSIT passes
 - [x] Built-in layouts render discounts
 - [ ] Web: editor inputs and totals; ui-check screen
-- [ ] swilk layout (corporate-design) renders discounts
-- [ ] Docs: ADR, ADR 0019 amendment, glossary, plan
+- [x] swilk layout (corporate-design) renders discounts
+- [x] Docs: ADR, ADR 0019 amendment, glossary, plan
 ## Decisions
 - Layout data schema goes to 2 (user) — a layout that ignores the discount would print a legally incomplete invoice.
 - Cancelling lines of an invoice with a global discount reverses their pro-rata share of it; the cancellation of the last open lines takes the rounding remainder (user).
 - Discounts are netted into revenue per VAT rate, no separate account — § 277 Abs. 1 HGB, § 22 Abs. 2 Nr. 1 UStG (docs/legal-sources.md).
 ## Follow-ups
+- swilk layout edited in corporate-design (schema 2, discount rows), checked with `sample --layout` for every kind and § 19; not committed or uploaded there — that stays with the owner.

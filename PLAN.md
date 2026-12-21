@@ -34,6 +34,7 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 | Simple books | A view over the journal: Einnahmen and Ausgaben pages, accounts by name under their EÜR line, gross amounts, payments through a private account as private movements; default for a small business | 0028 |
 | Billing addresses | Several per customer, one default, a draft picks one; the name is always the customer's | 0029 |
 | Mail | Plain text, optionally in an owner-pasted HTML frame per language | 0030 |
+| Discounts | Per line and on the document, percentage or amount; split by VAT rate, netted into revenue | 0031 |
 | Languages | UI and documents in German and English | – |
 | Platforms | x86_64 and arm64; NixOS module and OCI image | – |
 
@@ -53,6 +54,7 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 - Mandatory details of § 14 Abs. 4 UStG checked before issuing; legal details of a UG/GmbH (§ 35a GmbHG) on every document
 - Sending by email (SMTP) with a sent log per document
 - Recurring invoices; partial and final invoices
+- Discounts per line and on the whole document, as a percentage or an amount
 
 **Books**
 - Journal on SKR03/SKR04; every issued invoice, payment, receipt, bank transaction and depreciation posts to it; corrections only by reversal
