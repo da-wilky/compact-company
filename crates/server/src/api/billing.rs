@@ -117,6 +117,81 @@ pub async fn unbilled(
     Ok(list)
 }
 
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct Hours {
+    customer_id: i64,
+    project_id: i64,
+    todo_id: Option<i64>,
+    todo_title: Option<String>,
+    /// Seconds tracked, finished entries only.
+    tracked: i64,
+    /// Seconds charged on billable entries.
+    billable: i64,
+    /// Billable seconds on fully paid invoices.
+    paid: i64,
+    /// Billable seconds on a draft or an issued invoice not yet fully paid.
+    invoiced: i64,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct HoursFilter {
+    customer_id: Option<i64>,
+    project_id: Option<i64>,
+    todo_id: Option<i64>,
+}
+
+/// Everyone's time per project and todo, split by what has been invoiced and paid.
+#[utoipa::path(get, path = "/hours", tag = "time", params(HoursFilter),
+    responses((status = OK, body = Vec<Hours>), (status = "default", body = ApiError)))]
+pub async fn list_hours(
+    State(app): State<Arc<App>>,
+    _: Auth<OwnerOrAccountant>,
+    Query(filter): Query<HoursFilter>,
+) -> Result<Json<Vec<Hours>>, ApiError> {
+    let mut db = app.db.acquire().await?;
+    let invoices: Vec<i64> = sqlx::query_scalar(
+        "SELECT d.id FROM document d WHERE d.kind = 'invoice' AND d.status = 'issued'
+         AND EXISTS (SELECT 1 FROM billed_line l JOIN line_time_entry x ON x.line_id = l.id
+             WHERE l.document_id = d.id)",
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let mut paid = Vec::new();
+    for id in invoices {
+        if documents::amount_due(&mut db, id).await? <= 0 {
+            paid.push(id);
+        }
+    }
+    Ok(Json(
+        sqlx::query_as(
+            "WITH e AS (
+                SELECT v.customer_id, v.project_id, v.todo_id, v.todo_title,
+                    v.ended_at - v.started_at AS secs,
+                    CASE WHEN v.billable THEN coalesce(v.billable_secs, v.ended_at - v.started_at)
+                        ELSE 0 END AS charged,
+                    EXISTS (SELECT 1 FROM line_time_entry x JOIN billed_line l ON l.id = x.line_id
+                        WHERE x.time_entry_id = v.id) AS on_invoice,
+                    EXISTS (SELECT 1 FROM line_time_entry x JOIN billed_line l ON l.id = x.line_id
+                        WHERE x.time_entry_id = v.id
+                        AND l.document_id IN (SELECT value FROM json_each(?1))) AS on_paid
+                FROM time_entry_view v WHERE v.ended_at IS NOT NULL
+                AND (?2 IS NULL OR v.customer_id = ?2) AND (?3 IS NULL OR v.project_id = ?3)
+                AND (?4 IS NULL OR v.todo_id = ?4))
+             SELECT customer_id, project_id, todo_id, todo_title, sum(secs) AS tracked,
+                sum(charged) AS billable, sum(CASE WHEN on_paid THEN charged ELSE 0 END) AS paid,
+                sum(CASE WHEN on_invoice AND NOT on_paid THEN charged ELSE 0 END) AS invoiced
+             FROM e GROUP BY project_id, todo_id ORDER BY project_id, todo_title COLLATE NOCASE",
+        )
+        .bind(serde_json::to_string(&paid).map_err(ApiError::internal)?)
+        .bind(filter.customer_id)
+        .bind(filter.project_id)
+        .bind(filter.todo_id)
+        .fetch_all(&mut *db)
+        .await?,
+    ))
+}
+
 const UNBILLED: &str = "v.billable AND v.ended_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM line_time_entry x JOIN billed_line l ON l.id = x.line_id
         WHERE x.time_entry_id = v.id)";

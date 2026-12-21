@@ -245,3 +245,98 @@ async fn deleting_a_draft_frees_its_time_and_an_invoice_without_time_uses_the_is
     assert_eq!(issued["data"]["service_from"], issued["issue_date"]);
     assert_eq!(issued["data"]["service_to"], issued["issue_date"]);
 }
+
+#[tokio::test]
+async fn hours_split_by_task_into_paid_invoiced_and_unbilled() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    let project = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/projects",
+            json!({ "customer_id": customer, "name": "Website", "hourly_rate": 9000 }),
+        )
+        .await["id"]
+        .as_i64()
+        .unwrap();
+    let todo = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/todos",
+            json!({ "project_id": project, "title": "Gestaltung", "status_id": 1 }),
+        )
+        .await["id"]
+        .as_i64()
+        .unwrap();
+    for body in [
+        json!({ "todo_id": todo, "started_at": at("2026-03-02", "09:00"),
+                "ended_at": at("2026-03-02", "10:00") }),
+        json!({ "todo_id": todo, "started_at": at("2026-03-03", "09:00"),
+                "ended_at": at("2026-03-03", "10:00"), "billable": false }),
+        json!({ "started_at": at("2026-03-04", "09:00"), "ended_at": at("2026-03-04", "10:00"),
+                "billable_secs": 1800 }),
+    ] {
+        let mut body = body;
+        body["project_id"] = json!(project);
+        app.ok(&mut owner, "POST", "/api/time", body).await;
+    }
+    let invoice = async |owner: &mut common::Browser, day: &str| -> Value {
+        let id = app
+            .ok(
+                owner,
+                "POST",
+                "/api/documents",
+                json!({ "kind": "invoice", "customer_id": customer, "project_id": project }),
+            )
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        app.ok(
+            owner,
+            "POST",
+            &format!("/api/documents/{id}/time"),
+            json!({ "from": day, "to": day, "group": "todo" }),
+        )
+        .await
+    };
+    let first = invoice(&mut owner, "2026-03-02").await;
+    let id = first["id"].as_i64().unwrap();
+    let issued = app
+        .ok(
+            &mut owner,
+            "POST",
+            &format!("/api/documents/{id}/issue"),
+            json!({}),
+        )
+        .await;
+    app.ok(
+        &mut owner,
+        "POST",
+        &format!("/api/documents/{id}/payments"),
+        json!({ "date": "2026-03-10", "amount": issued["amount_due"]["minor"] }),
+    )
+    .await;
+    invoice(&mut owner, "2026-03-04").await;
+
+    let hours = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/hours?project_id={project}"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(
+        hours,
+        json!([
+            { "customer_id": customer, "project_id": project, "todo_id": null, "todo_title": null,
+              "tracked": 3600, "billable": 1800, "paid": 0, "invoiced": 1800 },
+            { "customer_id": customer, "project_id": project, "todo_id": todo,
+              "todo_title": "Gestaltung", "tracked": 7200, "billable": 3600, "paid": 3600,
+              "invoiced": 0 },
+        ])
+    );
+}
