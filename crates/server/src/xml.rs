@@ -42,12 +42,16 @@ fn local(name: &str) -> String {
     name.rsplit(':').next().unwrap_or_default().to_owned()
 }
 
+/// Deeper than any e-invoice or bank statement; freeing a far deeper tree overflows the stack.
+const MAX_DEPTH: usize = 256;
+
 pub fn parse(xml: &[u8]) -> Option<Node> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut stack = vec![Node::default()];
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf).ok()? {
+            Event::Start(_) if stack.len() > MAX_DEPTH => return None,
             Event::Start(e) => stack.push(element(&e)),
             Event::Empty(e) => {
                 let node = element(&e);
@@ -106,6 +110,15 @@ fn element(e: &quick_xml::events::BytesStart) -> Node {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nesting_too_deep_to_free_is_refused() {
+        let depth = 1_000_000;
+        let xml = "<a>".repeat(depth) + &"</a>".repeat(depth);
+        assert!(super::parse(xml.as_bytes()).is_none());
+        let xml = "<a>".repeat(200) + &"</a>".repeat(200);
+        assert!(super::parse(xml.as_bytes()).is_some());
+    }
+
     #[test]
     fn character_references_resolve() {
         let node = super::parse(b"<a>M&#252;ller &#x26; S&amp;hne</a>").unwrap();
