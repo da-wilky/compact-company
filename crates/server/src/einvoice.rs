@@ -127,6 +127,25 @@ fn unit_code(unit: Unit) -> &'static str {
     }
 }
 
+/// A discount as an allowance (BG-20, BG-27): its reason is required (BR-33, BR-42), 95 is
+/// "Discount" in UNCL 5189.
+fn allowance(percent: Option<Decimal>, base: Decimal, off: Decimal, language: Language) -> El {
+    el("ram:SpecifiedTradeAllowanceCharge")
+        .child(el("ram:ChargeIndicator").child(text("udt:Indicator", "false")))
+        .opt(percent.map(|p| text("ram:CalculationPercent", p.normalize())))
+        .child(text("ram:BasisAmount", amount(base)))
+        .child(text("ram:ActualAmount", amount(off)))
+        .child(text("ram:ReasonCode", "95"))
+        .child(text(
+            "ram:Reason",
+            if language == Language::De {
+                "Rabatt"
+            } else {
+                "Discount"
+            },
+        ))
+}
+
 /// The VAT category of a rate: exempt for a small business, zero rated at 0 %, else standard.
 fn category(data: &Data, rate: Decimal) -> &'static str {
     if data.business.small_business {
@@ -269,6 +288,12 @@ pub fn cii(data: &Data, flavour: Flavour) -> Vec<u8> {
                             .child(text("ram:CategoryCode", category(data, rate)))
                             .child(text("ram:RateApplicablePercent", rate.normalize())),
                     )
+                    // a line allowance carries no VAT category of its own (CII-SR-191)
+                    .opt(
+                        line.discount.as_ref().map(|d| {
+                            allowance(d.percent, sign(d.base), sign(d.amount), data.language)
+                        }),
+                    )
                     .child(
                         el("ram:SpecifiedTradeSettlementLineMonetarySummation").child(text(
                             "ram:LineTotalAmount",
@@ -373,6 +398,23 @@ pub fn cii(data: &Data, flavour: Flavour) -> Vec<u8> {
                 .child(date("ram:StartDateTime", from))
                 .child(date("ram:EndDateTime", to))
         });
+    // one allowance per VAT rate (BR-32), each with that rate's category (CII-SR-471)
+    let allowances = data.discount.iter().flat_map(|d| {
+        d.vat.iter().filter(|s| !s.amount.is_zero()).map(|s| {
+            allowance(d.percent, sign(s.base), sign(s.amount), data.language).child(
+                el("ram:CategoryTradeTax")
+                    .child(text("ram:TypeCode", "VAT"))
+                    .child(text("ram:CategoryCode", category(data, s.rate)))
+                    .child(text("ram:RateApplicablePercent", s.rate.normalize())),
+            )
+        })
+    });
+    let allowed: Decimal = data
+        .discount
+        .iter()
+        .flat_map(|d| &d.vat)
+        .map(|s| sign(s.amount))
+        .sum();
     let terms = data
         .due_date
         .as_ref()
@@ -385,7 +427,15 @@ pub fn cii(data: &Data, flavour: Flavour) -> Vec<u8> {
         due: None,
     });
     let summation = el("ram:SpecifiedTradeSettlementHeaderMonetarySummation")
-        .child(text("ram:LineTotalAmount", amount(sign(totals.net))))
+        .child(text(
+            "ram:LineTotalAmount",
+            amount(sign(totals.net) + allowed),
+        ))
+        .opt(
+            data.discount
+                .is_some()
+                .then(|| text("ram:AllowanceTotalAmount", amount(allowed))),
+        )
         .child(text("ram:TaxBasisTotalAmount", amount(sign(totals.net))))
         .child(text("ram:TaxTotalAmount", amount(sign(totals.tax))).attr("currencyID", currency))
         .child(text("ram:GrandTotalAmount", amount(sign(totals.gross))))
@@ -418,6 +468,7 @@ pub fn cii(data: &Data, flavour: Flavour) -> Vec<u8> {
         .child(payment)
         .all(taxes)
         .opt(period)
+        .all(allowances)
         .opt(terms)
         .child(summation)
         .opt(preceding);

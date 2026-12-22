@@ -167,6 +167,10 @@ _Avoid_: Billing period
 An invoice set up once with its lines and an interval, from which a draft is created on each date; the owner issues each draft.
 _Avoid_: Subscription, Abo
 
+**Discount** (de: Rabatt):
+A reduction of the price on the document, as a percentage or an amount, on one line or on the whole document; the document discount is split by VAT rate.
+_Avoid_: Skonto (a reduction for early payment), Nachlass, Allowance
+
 **Partial invoice** (de: Abschlagsrechnung):
 An invoice for an advance on work not yet done, against a quote or a project; it takes no time entries.
 _Avoid_: Advance invoice, down payment, Anzahlungsrechnung

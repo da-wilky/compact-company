@@ -269,3 +269,56 @@ async fn a_recurring_invoice_drafts_to_its_billing_address_until_the_address_is_
         .await;
     assert_eq!(after["address_id"], Value::Null);
 }
+
+#[tokio::test]
+async fn a_recurring_invoice_keeps_its_discounts_and_drafts_them() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    let recurring = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/recurring-invoices",
+            json!({
+                "customer_id": customer, "interval": "monthly", "period": "arrears",
+                "next_date": "2026-01-31", "ends_on": "2026-01-31", "discount_percent": "5",
+                "lines": [{ "description": "Wartungspauschale", "quantity": "1", "unit": "month",
+                            "unit_price": 12000, "discount_amount": 2000 }]
+            }),
+        )
+        .await;
+    assert_eq!(recurring["discount_percent"], "5");
+    assert_eq!(recurring["lines"][0]["discount_amount"], 2000);
+    let draft = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/documents/{}", recurring["invoices"][0]["id"]),
+            json!({}),
+        )
+        .await;
+    assert_eq!(draft["discount_percent"], "5");
+    assert_eq!(draft["lines"][0]["discount_amount"], 2000);
+    assert_eq!(draft["data"]["totals"]["net"], "95.00");
+
+    let refused = app
+        .as_browser(
+            &mut owner,
+            "PUT",
+            &format!("/api/recurring-invoices/{}", recurring["id"]),
+            json!({
+                "customer_id": customer, "interval": "monthly", "period": "arrears",
+                "next_date": "2026-02-28", "discount_percent": "5", "discount_amount": 100,
+                "lines": [{ "description": "Wartungspauschale", "quantity": "1", "unit": "month",
+                            "unit_price": 12000, "discount_amount": 13000 }]
+            }),
+        )
+        .await;
+    let refused = json(refused).await;
+    assert_eq!(refused["fields"]["discount_amount"], "invalid_format");
+    assert_eq!(
+        refused["fields"]["lines.0.discount_amount"],
+        "invalid_format"
+    );
+}

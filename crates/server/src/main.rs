@@ -66,6 +66,9 @@ enum Command {
         #[arg(long)]
         xrechnung: bool,
     },
+    /// Render one job from stdin, as the server runs it for every uploaded layout
+    #[command(hide = true)]
+    RenderWorker,
 }
 
 #[tokio::main]
@@ -89,6 +92,7 @@ async fn main() -> ExitCode {
             small_business,
             xrechnung,
         } => einvoice(&kind, small_business, xrechnung),
+        Command::RenderWorker => render::work(),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -193,7 +197,7 @@ fn sample(
     for key in render::missing(&data, &rendered) {
         eprintln!("not shown: {key}");
     }
-    std::io::stdout().write_all(&rendered.pdf()?)?;
+    std::io::stdout().write_all(&rendered.pdf)?;
     Ok(())
 }
 

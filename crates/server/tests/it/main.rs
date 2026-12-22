@@ -13,6 +13,7 @@ mod common;
 mod config;
 mod customers;
 mod deadlines;
+mod discounts;
 mod documents;
 mod dunning;
 mod einvoice;

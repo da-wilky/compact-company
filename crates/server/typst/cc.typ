@@ -2,7 +2,7 @@
 // A layout defines `schema` (the data schema it is written for) and `render(data)`.
 
 #let _decimals = ("quantity", "unit_price", "net", "vat_rate", "rate", "tax", "gross", "hours", "amount_due",
-  "prepaid", "due")
+  "prepaid", "due", "percent", "base", "amount")
 #let _dates = ("issue_date", "due_date", "valid_until", "service_from", "service_to", "date",
   "invoice_date", "invoice_due_date", "pay_until")
 
@@ -67,6 +67,9 @@
   unit_price: ("Einzelpreis", "Unit price"),
   amount: ("Betrag", "Amount"),
   net_total: ("Summe netto", "Net total"),
+  lines_total: ("Summe der Positionen netto", "Lines net total"),
+  discount: ("Rabatt", "Discount"),
+  discount_on: ("auf", "on"),
   vat: ("Umsatzsteuer", "VAT"),
   total: ("Gesamtbetrag", "Total"),
   service_period: ("Leistungszeitraum", "Service period"),
@@ -158,6 +161,9 @@
 }
 
 #let percent(data, value) = number(data, value) + sym.space.nobreak + "%"
+
+/// A discount's label: `Rabatt 10 %`, or `Rabatt` for an amount.
+#let discount(data, d) = t(data, "discount") + if d.percent != none { " " + percent(data, d.percent) }
 
 #let _months = ("January", "February", "March", "April", "May", "June", "July", "August",
   "September", "October", "November", "December")

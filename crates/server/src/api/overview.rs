@@ -261,6 +261,10 @@ pub async fn add_payment(
     if invoice.kind != Kind::Invoice || invoice.status != Status::Issued {
         return Err(ApiError::new(ErrorCode::FollowUpNotAllowed));
     }
+    // an overpayment would move more VAT from pending to due than the invoice carries
+    if input.amount > crate::documents::amount_due(&mut tx, id).await? {
+        check.fail("amount", FieldError::AboveDue);
+    }
     let foreign = invoice.currency != crate::money::DEFAULT_CURRENCY;
     let books = books::books(&mut tx).await?;
     let account = match &books {

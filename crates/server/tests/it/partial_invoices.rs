@@ -356,7 +356,7 @@ async fn a_partly_paid_partial_invoice_holds_up_its_final_invoice() {
         &mut owner,
         "POST",
         &format!("{path}/payments"),
-        json!({ "date": "2026-02-02", "amount": 197_500 }),
+        json!({ "date": "2026-02-02", "amount": 150_000 }),
     )
     .await;
     let final_path = format!("/api/documents/{}", draft["id"]);
@@ -638,4 +638,69 @@ async fn cancelling_a_final_invoice_releases_its_partial_invoices() {
             "{taxation}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_vat_group_netting_below_zero_is_advanced_by_quantity_not_price() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    set_taxation(&app, &mut owner, "accrual").await;
+    let draft = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/documents",
+            json!({ "kind": "quote", "customer_id": customer, "lines": [
+                { "description": "Website", "quantity": "1", "unit": "lump_sum",
+                  "unit_price": 100_000, "vat_rate": "19" },
+                { "description": "Gutschrift Buch", "quantity": "-1", "unit": "piece",
+                  "unit_price": 5_000, "vat_rate": "7" }
+            ] }),
+        )
+        .await;
+    let quote = draft["id"].as_i64().unwrap();
+    issue(&app, &mut owner, &json!(quote)).await;
+    app.ok(
+        &mut owner,
+        "POST",
+        &format!("/api/documents/{quote}/outcome"),
+        json!({ "outcome": "accepted" }),
+    )
+    .await;
+    let partial = follow_up(
+        &app,
+        &mut owner,
+        quote,
+        json!({ "kind": "invoice", "invoice_type": "partial", "percent": "30" }),
+    )
+    .await;
+    let credit = partial["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["vat_rate"] == "7")
+        .unwrap();
+    assert_eq!(credit["quantity"], "-1");
+    assert_eq!(credit["unit_price"], 1500);
+    let id = &partial["id"];
+    let lines: Vec<Value> = partial["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            json!({ "description": l["description"], "quantity": l["quantity"],
+                    "unit": l["unit"], "unit_price": l["unit_price"], "vat_rate": l["vat_rate"] })
+        })
+        .collect();
+    app.ok(
+        &mut owner,
+        "PUT",
+        &format!("/api/documents/{id}"),
+        json!({ "kind": "invoice", "invoice_type": "partial", "customer_id": customer,
+                "lines": lines }),
+    )
+    .await;
+    let issued = issue(&app, &mut owner, id).await;
+    assert_eq!(issued["data"]["totals"]["net"], "285.00");
 }

@@ -290,6 +290,43 @@ XRechnung additionally requires the buyer's city and postcode:
 > [BR-DE-8] Das Element "Buyer city" (BT-52) muss übermittelt werden.
 > [BR-DE-9] Das Element "Buyer post code" (BT-53) muss übermittelt werden.
 
+## § 10 Abs. 1, § 14 Abs. 4 Nr. 7–8, § 17 Abs. 1 UStG – Discounts
+
+Read 2026-12-21 at https://www.gesetze-im-internet.de/ustg_1980/__10.html, `__14.html` and `__17.html`; quoted in fragments.
+
+§ 10 Abs. 1 Satz 2: "Entgelt ist alles, was den Wert der Gegenleistung bildet, […] jedoch abzüglich der für diese Leistung gesetzlich geschuldeten Umsatzsteuer."
+
+§ 14 Abs. 4 Satz 1 Nr. 7: "das nach Steuersätzen und einzelnen Steuerbefreiungen aufgeschlüsselte Entgelt für die Lieferung oder sonstige Leistung (§ 10) sowie jede im Voraus vereinbarte Minderung des Entgelts, sofern sie nicht bereits im Entgelt berücksichtigt ist,"
+Nr. 8: "den anzuwendenden Steuersatz sowie den auf das Entgelt entfallenden Steuerbetrag […]"
+
+§ 17 Abs. 1 Satz 1–2: "Hat sich die Bemessungsgrundlage für einen steuerpflichtigen Umsatz im Sinne des § 1 Abs. 1 Nr. 1 geändert, […] hat der Unternehmer, der diesen Umsatz ausgeführt hat, den dafür geschuldeten Steuerbetrag zu berichtigen. Ebenfalls ist der Vorsteuerabzug bei dem Unternehmer, an den dieser Umsatz ausgeführt wurde, zu berichtigen."
+
+A discount already taken off the invoice lowers the Entgelt itself, split by VAT rate; one agreed in advance but not yet taken (Skonto) must be stated; one granted after the invoice corrects the tax under § 17.
+
+UStAE 14.5 Abs. 19, read 2026-12-22 in the BMF consolidated version "Stand 13. November 2026" (Umsatzsteuer-Anwendungserlass-aktuell.pdf, page 535–536):
+> Zusätzlich ist jede im Voraus vereinbarte Minderung des Entgelts, sofern sie nicht bereits im Entgelt berücksichtigt ist, anzugeben (§ 14 Abs. 4 Satz 1 Nr. 7 UStG). Dies bezieht sich nur auf solche Vereinbarungen, die der Leistungsempfänger gegenüber dem leistenden Unternehmer unmittelbar geltend machen kann. […] Insbesondere im Fall der Vereinbarung von Boni, Skonti und Rabatten, bei denen im Zeitpunkt der Rechnungserstellung die Höhe der Entgeltminderung nicht feststeht, ist in der Rechnung eindeutig auf die Vereinbarung hinzuweisen. Für eine leichte und eindeutige Nachprüfbarkeit ist eine hinreichend genaue Bezeichnung erforderlich (z. B. durch Benennung des entsprechenden Vertrages). […] Die spätere Zahlung aufgrund einer solchen Vereinbarung stellt eine Änderung der Bemessungsgrundlage dar (§ 17 UStG, vgl. auch Abschnitt 17.1), eine Rechnungsberichtigung im Sinne von § 31 Abs. 5 UStDV ist dann nicht erforderlich. […] Bei Skontovereinbarungen genügt eine Angabe wie z. B. „2 % Skonto bei Zahlung bis" den Anforderungen des § 14 Abs. 4 Satz 1 Nr. 7 UStG. Das Skonto muss nicht betragsmäßig (weder mit dem Bruttobetrag noch mit dem Nettobetrag zzgl. USt) ausgewiesen werden.
+
+For the app: a discount deducted on the invoice is "bereits im Entgelt berücksichtigt" and need not be stated by law; layouts show it anyway, to match the e-invoice (ADR 0031). A Skonto needs only its terms on the invoice, e.g. "2 % Skonto bei Zahlung bis …"; its amount follows as a § 17 correction when the customer takes it.
+
+## § 277 Abs. 1 HGB, § 22 Abs. 2 Nr. 1 UStG – Recording discounts
+
+Read 2026-12-21 at https://www.gesetze-im-internet.de/hgb/__277.html and https://www.gesetze-im-internet.de/ustg_1980/__22.html; quoted in fragments.
+
+§ 277 Abs. 1 HGB: "Als Umsatzerlöse sind die Erlöse aus dem Verkauf […] sowie aus der Erbringung von Dienstleistungen der Kapitalgesellschaft nach Abzug von Erlösschmälerungen und der Umsatzsteuer […] auszuweisen."
+
+§ 22 Abs. 2 Nr. 1 UStG: "die vereinbarten Entgelte für die vom Unternehmer ausgeführten Lieferungen und sonstigen Leistungen. […] Dabei ist ersichtlich zu machen, wie sich die Entgelte auf die steuerpflichtigen Umsätze, getrennt nach Steuersätzen, […] verteilen." Only "Im Falle des § 17 Abs. 1 Satz 6" must "den Betrag der Entgeltsminderung gesondert aufzeichnen".
+
+So a discount on the invoice may be netted into revenue, per VAT rate; no separate account is required.
+
+## EN 16931 CII – Allowances (a standard, not law)
+
+Read 2026-12-21 in the KoSIT validator configuration XRechnung 3.0.2 (2026-08-31), `EN16931-CII-validation.xsl`:
+- BR-27, BR-28: item net price (BT-146) and gross price (BT-148) shall not be negative.
+- BR-31, BR-32, BR-33: each document level allowance (BG-20) has an amount (BT-92), a VAT category code (BT-95) and a reason (BT-97) or reason code (BT-98). BR-S-06: standard rated, its VAT rate (BT-96) is above zero; BR-E-06: exempt, it is 0.
+- BR-41, BR-42: each invoice line allowance (BG-27) has an amount (BT-136) and a reason (BT-139) or reason code (BT-140).
+- BR-CO-13: BT-109 = Σ line net amounts (BT-131) − document level allowances (BT-107) + charges (BT-108). BR-S-08: per VAT rate, the taxable amount (BT-116) = lines + charges − allowances of that rate.
+- BR-DEC-01, -02, -24, -25: allowance amounts and base amounts (BT-92, BT-93, BT-136, BT-137) have at most 2 decimals.
+
 ## Not yet checked against the primary text
 
 - EN 16931 / XRechnung type codes for partial and final invoices (a standard, not law): built on 326 for a partial invoice and 380 with the paid amount (BT-113) for a final invoice, one note per deduction and its latest deduction as preceding invoice reference (BG-3; the CII schema takes only one), as secondary sources describe BR-DE-17 (allowed: 326, 380, 384, 389, 381, 875, 876, 877; 875–877 for construction). The KoSIT validator (configuration XRechnung 3.0.2, 2026-08-31) accepts them in CI; the KoSIT specification itself was not read.

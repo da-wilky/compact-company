@@ -1,9 +1,20 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock},
+    io::{Read, Write},
+    path::PathBuf,
+    process::Stdio,
+    str::FromStr,
+    sync::{Arc, LazyLock, OnceLock},
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use rust_decimal::Decimal;
+use rustix::process::{Resource, Rlimit, setrlimit};
+use serde::{Deserialize, Serialize};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    sync::Semaphore,
+};
 use typst::{
     Library, LibraryExt, World,
     diag::{FileError, FileResult, Severity, SourceDiagnostic},
@@ -102,6 +113,12 @@ pub enum Error {
     Typst(Vec<String>),
     #[error("cannot serialize the data: {0}")]
     Data(#[from] serde_json::Error),
+    #[error("the layout took longer than {} seconds", TIME_LIMIT.as_secs())]
+    TimedOut,
+    #[error("the layout stopped rendering, for example by using too much memory")]
+    Stopped,
+    #[error("cannot run the renderer: {0}")]
+    Worker(#[from] std::io::Error),
 }
 
 struct DocWorld {
@@ -247,42 +264,41 @@ impl World for DocWorld {
     }
 }
 
+/// A laid-out document as PDF/A-3b, with all its text without whitespace for checking what a
+/// layout shows.
 pub struct Rendered {
-    document: PagedDocument,
-    created: Datetime,
+    pub pdf: Vec<u8>,
+    pub text: String,
 }
 
-impl Rendered {
-    /// All text on every page, without whitespace, for checking what a layout shows.
-    pub fn text(&self) -> String {
-        fn walk(frame: &typst::layout::Frame, out: &mut String) {
-            for (_, item) in frame.items() {
-                match item {
-                    FrameItem::Group(group) => walk(&group.frame, out),
-                    FrameItem::Text(text) => {
-                        out.extend(text.text.chars().filter(|c| !c.is_whitespace()))
-                    }
-                    _ => {}
+fn text(document: &PagedDocument) -> String {
+    fn walk(frame: &typst::layout::Frame, out: &mut String) {
+        for (_, item) in frame.items() {
+            match item {
+                FrameItem::Group(group) => walk(&group.frame, out),
+                FrameItem::Text(text) => {
+                    out.extend(text.text.chars().filter(|c| !c.is_whitespace()))
                 }
+                _ => {}
             }
         }
-        let mut out = String::new();
-        for page in self.document.pages() {
-            walk(&page.frame, &mut out);
-        }
-        out
     }
+    let mut out = String::new();
+    for page in document.pages() {
+        walk(&page.frame, &mut out);
+    }
+    out
+}
 
-    /// PDF/A-3b, the standard e-invoices embed their XML in.
-    pub fn pdf(&self) -> Result<Vec<u8>, Error> {
-        let options = PdfOptions {
-            standards: PdfStandards::new(&[PdfStandard::A_3b])
-                .map_err(|e| Error::Typst(vec![e.message().to_string()]))?,
-            timestamp: Some(typst_pdf::Timestamp::new_utc(self.created)),
-            ..PdfOptions::default()
-        };
-        typst_pdf::pdf(&self.document, &options).map_err(messages)
-    }
+/// PDF/A-3b, the standard e-invoices embed their XML in.
+fn pdf(document: &PagedDocument, created: Datetime) -> Result<Vec<u8>, Error> {
+    let options = PdfOptions {
+        standards: PdfStandards::new(&[PdfStandard::A_3b])
+            .map_err(|e| Error::Typst(vec![e.message().to_string()]))?,
+        timestamp: Some(typst_pdf::Timestamp::new_utc(created)),
+        ..PdfOptions::default()
+    };
+    typst_pdf::pdf(document, &options).map_err(messages)
 }
 
 fn messages(diagnostics: impl IntoIterator<Item = SourceDiagnostic>) -> Error {
@@ -321,7 +337,10 @@ fn compile(world: &DocWorld) -> Result<Rendered, Error> {
         now.second().unsigned_abs(),
     )
     .expect("the clock gives a valid date");
-    Ok(Rendered { document, created })
+    Ok(Rendered {
+        pdf: pdf(&document, created)?,
+        text: text(&document),
+    })
 }
 
 /// What a document must show, by the field it comes from: § 14 Abs. 4 UStG for invoices and
@@ -400,6 +419,22 @@ pub fn mandatory(data: &Data) -> Vec<(String, Vec<String>)> {
             &format!("lines.{i}.quantity"),
             vec![number(line.quantity, lang)],
         );
+        // not a legal duty for a discount already in the net (UStAE 14.5 Abs. 19), but the
+        // e-invoice carries it as an allowance and quantity × price must add up to the amount
+        if let Some(discount) = &line.discount {
+            need(
+                &format!("lines.{i}.discount"),
+                vec![amount(discount.amount.abs(), lang)],
+            );
+        }
+    }
+    if let Some(discount) = &data.discount {
+        need("discount", vec![amount(discount.amount.abs(), lang)]);
+        if discount.vat.len() > 1 && !b.small_business {
+            for share in &discount.vat {
+                need("discount.vat", vec![amount(share.amount.abs(), lang)]);
+            }
+        }
     }
     if let Some((from, to)) = data.service_from.as_deref().zip(data.service_to.as_deref()) {
         need("service_period", vec![date(from, lang)]);
@@ -444,7 +479,7 @@ pub fn mandatory(data: &Data) -> Vec<(String, Vec<String>)> {
 
 /// The fields of `data` that the rendered text does not show.
 pub fn missing(data: &Data, rendered: &Rendered) -> Vec<String> {
-    let text = rendered.text();
+    let text = &rendered.text;
     let mut missing: Vec<String> = mandatory(data)
         .into_iter()
         .filter(|(_, values)| !values.iter().any(|v| text.contains(v.as_str())))
@@ -532,15 +567,199 @@ pub fn date(iso: &str, lang: Language) -> String {
     }
 }
 
-/// Runs `render` on a blocking thread.
-pub async fn render_blocking(
+/// How long an uploaded layout may take; Typst cannot be interrupted, so the worker is killed.
+const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
+const CPU_SECONDS: u64 = 60;
+const MEMORY_BYTES: u64 = 4 << 30;
+const MAX_OUTPUT: u64 = 256 << 20;
+
+static WORKER: OnceLock<PathBuf> = OnceLock::new();
+static RENDERS: LazyLock<Semaphore> = LazyLock::new(|| {
+    Semaphore::new(std::thread::available_parallelism().map_or(2, std::num::NonZero::get))
+});
+
+/// The program run as render worker, this one by default; the first call decides.
+pub fn set_worker(path: PathBuf) {
+    let _ = WORKER.set(path);
+}
+
+/// What the worker renders, with every file base64-encoded.
+#[derive(Serialize, Deserialize)]
+struct Job {
+    source: String,
+    assets: Vec<(String, String)>,
+    fonts: Vec<String>,
+    packages: Vec<(String, Vec<(String, String)>)>,
+    data: Data,
+    attachments: Vec<(String, String, String)>,
+}
+
+#[derive(Serialize, Deserialize)]
+enum Outcome {
+    Rendered { pdf: String, text: String },
+    Failed(Vec<String>),
+}
+
+fn decode(text: &str) -> Result<Vec<u8>, Error> {
+    BASE64
+        .decode(text)
+        .map_err(|e| Error::Worker(std::io::Error::other(e)))
+}
+
+/// Renders in a worker process that is killed past [`TIME_LIMIT`] and cannot outgrow its
+/// memory and CPU limits, so an uploaded layout can neither hang nor exhaust the server.
+pub async fn render_isolated(
     layout: Arc<Layout>,
     data: Data,
     attachments: Vec<Attachment>,
 ) -> Result<(Rendered, Data), Error> {
-    tokio::task::spawn_blocking(move || {
-        render(&layout, &data, &attachments).map(|rendered| (rendered, data))
-    })
-    .await
-    .expect("rendering does not panic")
+    let encode = |bytes: &[u8]| BASE64.encode(bytes);
+    let job = Job {
+        source: layout.source.clone(),
+        assets: layout
+            .assets
+            .iter()
+            .map(|(name, bytes)| (name.clone(), encode(bytes)))
+            .collect(),
+        fonts: layout.fonts.iter().map(|bytes| encode(bytes)).collect(),
+        packages: layout
+            .packages
+            .iter()
+            .map(|(spec, files)| {
+                let files = files
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), encode(bytes)))
+                    .collect();
+                (spec.to_string(), files)
+            })
+            .collect(),
+        data,
+        attachments: attachments
+            .iter()
+            .map(|a| (a.name.clone(), a.description.clone(), encode(&a.bytes)))
+            .collect(),
+    };
+    let input = serde_json::to_vec(&job)?;
+    let _permit = RENDERS.acquire().await.expect("the semaphore stays open");
+    let worker = match WORKER.get() {
+        Some(path) => path.clone(),
+        None => std::env::current_exe()?,
+    };
+    let mut child = tokio::process::Command::new(worker)
+        .arg("render-worker")
+        .env_clear()
+        .current_dir("/")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .kill_on_drop(true)
+        .spawn()?;
+    let run = async {
+        let mut stdin = child.stdin.take().expect("stdin is piped");
+        let stdout = child.stdout.take().expect("stdout is piped");
+        // a worker that dies early closes its pipe; its exit status tells why
+        let _ = stdin.write_all(&input).await;
+        drop(stdin);
+        let mut output = Vec::new();
+        stdout.take(MAX_OUTPUT + 1).read_to_end(&mut output).await?;
+        if output.len() as u64 > MAX_OUTPUT {
+            return Err(Error::Stopped);
+        }
+        if !child.wait().await?.success() {
+            return Err(Error::Stopped);
+        }
+        Ok(output)
+    };
+    let output = match tokio::time::timeout(TIME_LIMIT, run).await {
+        Ok(output) => output,
+        Err(_) => Err(Error::TimedOut),
+    };
+    if output.is_err() {
+        let _ = child.kill().await;
+    }
+    match serde_json::from_slice(&output?)? {
+        Outcome::Rendered { pdf, text } => Ok((
+            Rendered {
+                pdf: decode(&pdf)?,
+                text,
+            },
+            job.data,
+        )),
+        Outcome::Failed(messages) => Err(Error::Typst(messages)),
+    }
+}
+
+/// The worker's side of [`render_isolated`]: limits itself, then reads a job from stdin and
+/// writes the outcome to stdout.
+pub fn work() -> Result<(), Box<dyn std::error::Error>> {
+    setrlimit(
+        Resource::As,
+        Rlimit {
+            current: Some(MEMORY_BYTES),
+            maximum: Some(MEMORY_BYTES),
+        },
+    )?;
+    setrlimit(
+        Resource::Cpu,
+        Rlimit {
+            current: Some(CPU_SECONDS),
+            maximum: Some(CPU_SECONDS),
+        },
+    )?;
+    let mut input = Vec::new();
+    std::io::stdin().read_to_end(&mut input)?;
+    let job: Job = serde_json::from_slice(&input)?;
+    let outcome = match job_layout(&job)
+        .and_then(|(layout, attachments)| render(&layout, &job.data, &attachments))
+    {
+        Ok(rendered) => Outcome::Rendered {
+            pdf: BASE64.encode(&rendered.pdf),
+            text: rendered.text,
+        },
+        Err(Error::Typst(messages)) => Outcome::Failed(messages),
+        Err(e) => Outcome::Failed(vec![e.to_string()]),
+    };
+    std::io::stdout().write_all(&serde_json::to_vec(&outcome)?)?;
+    Ok(())
+}
+
+fn job_layout(job: &Job) -> Result<(Layout, Vec<Attachment>), Error> {
+    let bytes = |text: &str| decode(text).map(Bytes::new);
+    let mut packages = HashMap::new();
+    for (spec, files) in &job.packages {
+        let spec = PackageSpec::from_str(spec)
+            .map_err(|e| Error::Worker(std::io::Error::other(e.to_string())))?;
+        let files = files
+            .iter()
+            .map(|(name, text)| Ok((name.clone(), bytes(text)?)))
+            .collect::<Result<_, Error>>()?;
+        packages.insert(spec, files);
+    }
+    let layout = Layout {
+        name: None,
+        source: job.source.clone(),
+        assets: job
+            .assets
+            .iter()
+            .map(|(name, text)| Ok((name.clone(), bytes(text)?)))
+            .collect::<Result<_, Error>>()?,
+        fonts: job
+            .fonts
+            .iter()
+            .map(|text| bytes(text))
+            .collect::<Result<_, _>>()?,
+        packages,
+    };
+    let attachments = job
+        .attachments
+        .iter()
+        .map(|(name, description, text)| {
+            Ok(Attachment {
+                name: name.clone(),
+                description: description.clone(),
+                bytes: decode(text)?,
+            })
+        })
+        .collect::<Result<_, Error>>()?;
+    Ok((layout, attachments))
 }

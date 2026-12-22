@@ -1,7 +1,7 @@
 // The built-in layout for every kind of document.
 #import "/cc.typ"
 
-#let schema = 1
+#let schema = 2
 
 #let muted = luma(95)
 
@@ -30,9 +30,13 @@
   let head = (cc.t(data, "position"), cc.t(data, "description"), cc.t(data, "quantity"))
   if priced { head += (cc.t(data, "unit_price"), cc.t(data, "amount")) }
   let rows = data.lines.map(line => {
+    let d = line.discount
     let row = (
       str(line.position),
-      line.description,
+      if d == none { line.description } else {
+        line.description + linebreak() + text(9pt, fill: muted,
+          cc.discount(data, d) + " " + cc.t(data, "discount_on") + " " + cc.money(data, d.base) + ": " + cc.money(data, -d.amount))
+      },
       cc.number(data, line.quantity) + " " + cc.unit(data, line.unit),
     )
     if priced {
@@ -108,8 +112,23 @@
   ))
 }
 
+// the discount as the e-invoice carries it, split by VAT rate when there are several
 #let _totals(data) = {
-  let rows = ((cc.t(data, "net_total"), cc.money(data, data.totals.net)),)
+  let rows = ()
+  let d = data.discount
+  if d != none {
+    rows.push((cc.t(data, "lines_total"), cc.money(data, d.base)))
+    rows.push((cc.discount(data, d), cc.money(data, -d.amount)))
+    if d.vat.len() > 1 and not data.business.small_business {
+      for share in d.vat {
+        rows.push((
+          text(fill: muted, cc.t(data, "discount_on") + " " + cc.percent(data, share.rate) + " " + cc.money(data, share.base)),
+          text(fill: muted, cc.money(data, -share.amount)),
+        ))
+      }
+    }
+  }
+  rows.push((cc.t(data, "net_total"), cc.money(data, data.totals.net)))
   if not data.business.small_business {
     for group in data.vat {
       rows.push((cc.t(data, "vat") + " " + cc.percent(data, group.rate), cc.money(data, group.tax)))

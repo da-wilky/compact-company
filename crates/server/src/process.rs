@@ -585,7 +585,7 @@ pub async fn refresh(app: &App) -> Result<Option<i64>, Error> {
     let render = |language| {
         let data = document(language, id, &valid_from, &changes, &content, &business);
         async move {
-            tokio::task::spawn_blocking(move || render::report(LAYOUT, &data)?.pdf())
+            tokio::task::spawn_blocking(move || render::report(LAYOUT, &data).map(|r| r.pdf))
                 .await
                 .map_err(|e| Error::Other(e.to_string()))?
                 .map_err(Error::from)

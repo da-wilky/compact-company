@@ -273,14 +273,10 @@ pub async fn layout_sample(
     };
     let small_business = business(&app).await?.small_business();
     let data = documents::sample(query.kind, query.language, small_business);
-    let (rendered, _) = render::render_blocking(Arc::new(layout), data, Vec::new())
+    let (rendered, _) = render::render_isolated(Arc::new(layout), data, Vec::new())
         .await
         .map_err(ApiError::layout)?;
-    Ok((
-        [(header::CONTENT_TYPE, "application/pdf")],
-        rendered.pdf().map_err(ApiError::layout)?,
-    )
-        .into_response())
+    Ok(([(header::CONTENT_TYPE, "application/pdf")], rendered.pdf).into_response())
 }
 
 #[utoipa::path(get, path = "/layout-choices", tag = "layouts",
@@ -620,7 +616,7 @@ async fn prepare(app: &App, upload: &Upload, source: &str) -> Result<BTreeSet<St
                 kind.name()
             };
             let at = format!("{name} ({})", language.code());
-            match render::render_blocking(layout.clone(), data, Vec::new()).await {
+            match render::render_isolated(layout.clone(), data, Vec::new()).await {
                 Err(e) => problems.push(format!("{at}: {e}")),
                 Ok((rendered, data)) => {
                     let missing = render::missing(&data, &rendered);

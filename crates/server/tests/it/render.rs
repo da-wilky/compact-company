@@ -39,7 +39,7 @@ fn the_built_in_layout_shows_a_final_invoices_deductions() {
     let data = sample_invoice(InvoiceType::Final, Language::De, false);
     let text = render::render(&Layout::built_in(), &data, &[])
         .unwrap()
-        .text();
+        .text;
     assert!(text.contains("SchlussrechnungSAMPLE-2026-042"), "{text}");
     assert!(text.contains("SAMPLE-2026-029"), "{text}");
     assert!(text.contains("Zahlbetrag"), "{text}");
@@ -48,7 +48,7 @@ fn the_built_in_layout_shows_a_final_invoices_deductions() {
 #[test]
 fn the_built_in_layout_shows_every_mandatory_detail_in_both_languages() {
     for kind in KINDS {
-        for (language, total) in [(Language::De, "1.462,89"), (Language::En, "1,462.89")] {
+        for (language, total) in [(Language::De, "1.255,49"), (Language::En, "1,255.49")] {
             for small_business in [false, true] {
                 let data = sample(kind, language, small_business);
                 let rendered = render::render(&Layout::built_in(), &data, &[])
@@ -59,9 +59,9 @@ fn the_built_in_layout_shows_every_mandatory_detail_in_both_languages() {
                     "{kind:?} {language:?} small business: {small_business}"
                 );
                 if kind == Kind::Invoice && !small_business {
-                    assert!(rendered.text().contains(total), "{language:?}");
+                    assert!(rendered.text.contains(total), "{language:?}");
                 }
-                assert!(rendered.pdf().unwrap().starts_with(b"%PDF-"));
+                assert!(rendered.pdf.starts_with(b"%PDF-"));
             }
         }
     }
@@ -72,7 +72,7 @@ fn a_layout_that_leaves_out_a_mandatory_detail_is_caught() {
     let layout = Layout {
         source: r#"
             #import "/cc.typ"
-            #let schema = 1
+            #let schema = 2
             #let render(data) = {
               cc.address(data.business).join(linebreak())
               cc.address(data.customer).join(linebreak())
@@ -168,4 +168,42 @@ async fn text_bytes(response: axum::response::Response) -> Vec<u8> {
         .unwrap()
         .to_bytes()
         .to_vec()
+}
+
+fn endless(body: &str) -> Layout {
+    Layout {
+        source: format!("#import \"/cc.typ\"\n#let schema = 2\n#let render(data) = {{ {body} }}"),
+        ..Layout::default()
+    }
+}
+
+#[tokio::test]
+async fn a_layout_that_never_finishes_is_stopped_and_the_next_one_renders() {
+    render::set_worker(env!("CARGO_BIN_EXE_compact-company").into());
+    let data = || sample(Kind::Invoice, Language::De, false);
+    let slow = endless("for i in range(100000) { for j in range(100000) { } }");
+    let started = std::time::Instant::now();
+    let result = render::render_isolated(slow.into(), data(), Vec::new()).await;
+    assert!(
+        matches!(result, Err(render::Error::TimedOut)),
+        "{:?}",
+        result.err()
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(40));
+
+    let greedy = endless("let a = (); for i in range(100000000) { a.push(str(i) * 100) }; a.len()");
+    let result = render::render_isolated(greedy.into(), data(), Vec::new()).await;
+    assert!(
+        matches!(
+            result,
+            Err(render::Error::Stopped | render::Error::TimedOut)
+        ),
+        "{:?}",
+        result.err()
+    );
+
+    let (rendered, _) = render::render_isolated(Layout::built_in().into(), data(), Vec::new())
+        .await
+        .unwrap();
+    assert!(rendered.pdf.starts_with(b"%PDF-"));
 }

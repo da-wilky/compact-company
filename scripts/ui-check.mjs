@@ -340,7 +340,8 @@ try {
 	const invoice = await api('POST', '/api/documents', {
 		kind: 'invoice',
 		customer_id: krume.id,
-		lines: [{ description: 'Wartung im Oktober', quantity: '2.5', unit: 'hour', unit_price: 8500 }]
+		discount_percent: '5',
+		lines: [{ description: 'Wartung im Oktober', quantity: '2.5', unit: 'hour', unit_price: 8500, discount_amount: 2500 }]
 	});
 	const paidDay = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 	const paidStart = Date.parse(`${paidDay}T09:00:00Z`) / 1000;
@@ -355,7 +356,8 @@ try {
 		kind: 'invoice',
 		customer_id: krume.id,
 		timesheet: true,
-		lines: [{ description: 'Lizenz Kassensystem', quantity: '1', unit: 'piece', unit_price: 49000 }]
+		discount_amount: 4000,
+		lines: [{ description: 'Lizenz Kassensystem', quantity: '1', unit: 'piece', unit_price: 49000, discount_percent: '10' }]
 	});
 	await api('POST', `/api/documents/${issuedInvoice.id}/issue`);
 	await api('POST', `/api/documents/${issuedInvoice.id}/payments`, { date: '2026-11-01', amount: 20000 });
@@ -511,7 +513,8 @@ try {
 		interval: 'monthly',
 		period: 'arrears',
 		next_date: '2026-09-30',
-		lines: [{ description: 'Wartungspauschale', quantity: '1', unit: 'month', unit_price: 12000 }]
+		discount_percent: '5',
+		lines: [{ description: 'Wartungspauschale', quantity: '1', unit: 'month', unit_price: 12000, discount_amount: 2000 }]
 	});
 	await screen('document-final-draft', `${origin}/documents/${finalDraft.id}`);
 	await api('POST', `/api/documents/${finalDraft.id}/issue`);
@@ -521,6 +524,11 @@ try {
 	await screen('hint-dialog', `${origin}/business`, () => click('.hint'));
 	await screen('recurring', `${origin}/recurring`);
 	await screen('recurring-edit', `${origin}/recurring`, () => click('.card-list .row'));
+	await screen('recurring-edit-end', `${origin}/recurring`, async () => {
+		await click('.card-list .row');
+		await settle();
+		await evaluate("document.querySelector('dialog .buttons').scrollIntoView()");
+	});
 	await screen('document-final', `${origin}/documents/${finalDraft.id}`);
 	await screen('customers', `${origin}/customers`);
 	await screen('customer', `${origin}/customers/${krume.id}`);
