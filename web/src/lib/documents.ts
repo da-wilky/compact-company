@@ -57,15 +57,23 @@ export function discountInput(percent: string | null | undefined, amount: number
 	return percent != null ? `${decimalInput(percent)} %` : moneyInput(amount, currency);
 }
 
-/** Reads a typed discount: a percentage when it ends in `%`; `NaN` when invalid. */
-export function parseDiscount(text: string, currency: string): { discount_percent: string | null; discount_amount: number | null } | typeof NaN {
+/** Reads a typed discount: a percentage when it ends in `%`, else an amount; an invalid one marks `key` in `fields`. */
+export function parseDiscount(
+	text: string,
+	currency: string,
+	key: string,
+	fields: Record<string, Schemas['FieldError']>
+): { discount_percent: string | null; discount_amount: number | null } {
 	const plain = text.trim();
 	if (plain.endsWith('%')) {
 		const percent = parseDecimal(plain.slice(0, -1));
-		return typeof percent === 'string' ? { discount_percent: percent, discount_amount: null } : NaN;
+		if (typeof percent === 'string') return { discount_percent: percent, discount_amount: null };
+	} else {
+		const amount = parseMoney(plain, currency);
+		if (!Number.isNaN(amount)) return { discount_percent: null, discount_amount: amount };
 	}
-	const amount = parseMoney(plain, currency);
-	return Number.isNaN(amount) ? NaN : { discount_percent: null, discount_amount: amount };
+	fields[key] = 'invalid_format';
+	return { discount_percent: null, discount_amount: null };
 }
 
 /** What a missing or unshown field means for the person issuing the document. */

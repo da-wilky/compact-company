@@ -130,14 +130,7 @@
 	function body(): Schemas['DocumentInput'] | undefined {
 		if (!doc) return;
 		const fields: Record<string, Schemas['FieldError']> = {};
-		const off = (text: string, key: string) => {
-			const parsed = parseDiscount(text, doc!.currency);
-			if (typeof parsed === 'number') {
-				fields[key] = 'invalid_format';
-				return { discount_percent: null, discount_amount: null };
-			}
-			return parsed;
-		};
+		const off = (text: string, key: string) => parseDiscount(text, doc!.currency, key, fields);
 		const parsed = lines.map((line, i) => ({
 			description: line.description,
 			quantity: parseDecimal(line.quantity),
