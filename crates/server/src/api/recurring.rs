@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode};
 use jiff::{ToSpan, civil::Date};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use utoipa::ToSchema;
@@ -65,6 +66,10 @@ pub struct RecurringInput {
     ends_on: Option<String>,
     #[serde(default)]
     paused: bool,
+    /// Percent off the lines' net total; or else `discount_amount`, in the minor unit.
+    #[schema(value_type = Option<String>)]
+    discount_percent: Option<Decimal>,
+    discount_amount: Option<i64>,
     /// Without time entries.
     lines: Vec<LineInput>,
 }
@@ -85,6 +90,9 @@ pub struct Recurring {
     next_date: Option<String>,
     ends_on: Option<String>,
     paused: bool,
+    #[schema(value_type = Option<String>)]
+    discount_percent: Option<DecimalText>,
+    discount_amount: Option<i64>,
     lines: Vec<RecurringLine>,
     /// The invoices it produced, newest first.
     invoices: Vec<Produced>,
@@ -101,6 +109,9 @@ pub struct RecurringLine {
     vat_rate: Option<DecimalText>,
     project_id: Option<i64>,
     activity_id: Option<i64>,
+    #[schema(value_type = Option<String>)]
+    discount_percent: Option<DecimalText>,
+    discount_amount: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -128,6 +139,8 @@ struct Row {
     ends_on: Option<String>,
     paused: bool,
     created_by: i64,
+    discount_percent: Option<DecimalText>,
+    discount_amount: Option<i64>,
 }
 
 fn parse(date: &str) -> Date {
@@ -177,7 +190,8 @@ async fn find(db: &mut SqliteConnection, id: i64) -> Result<Recurring, ApiError>
         .fetch_one(&mut *db)
         .await?;
     let lines = sqlx::query_as(
-        "SELECT description, quantity, unit, unit_price, vat_rate, project_id, activity_id
+        "SELECT description, quantity, unit, unit_price, vat_rate, project_id, activity_id,
+         discount_percent, discount_amount
          FROM recurring_line WHERE recurring_id = ? ORDER BY position",
     )
     .bind(id)
@@ -204,6 +218,8 @@ async fn find(db: &mut SqliteConnection, id: i64) -> Result<Recurring, ApiError>
         period: row.period,
         ends_on: row.ends_on,
         paused: row.paused,
+        discount_percent: row.discount_percent,
+        discount_amount: row.discount_amount,
         lines,
         invoices,
     })
@@ -392,8 +408,8 @@ async fn write(
             service_to: None,
             timesheet: false,
             invoice_type: None,
-            discount_percent: None,
-            discount_amount: None,
+            discount_percent: input.discount_percent,
+            discount_amount: input.discount_amount,
             lines: input.lines,
         },
         None,
@@ -412,7 +428,7 @@ async fn write(
         "UPDATE recurring_invoice SET customer_id = ?, address_id = ?, project_id = ?, title = ?,
          intro = ?,
          outro = ?, interval = ?, period = ?, starts_on = ?, occurrences = ?, ends_on = ?,
-         paused = ?, updated_at = ? WHERE id = ?",
+         paused = ?, discount_percent = ?, discount_amount = ?, updated_at = ? WHERE id = ?",
     )
     .bind(draft.customer_id)
     .bind(draft.address_id)
@@ -426,6 +442,8 @@ async fn write(
     .bind(occurrences)
     .bind(&ends_on)
     .bind(input.paused)
+    .bind(draft.discount_percent.map(|v| v.to_string()))
+    .bind(draft.discount_amount)
     .bind(now())
     .bind(id)
     .execute(&mut *tx)
@@ -437,7 +455,8 @@ async fn write(
     for (position, line) in draft.lines.iter().enumerate() {
         sqlx::query(
             "INSERT INTO recurring_line (recurring_id, position, description, quantity, unit,
-             unit_price, vat_rate, project_id, activity_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             unit_price, vat_rate, project_id, activity_id, discount_percent, discount_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id)
         .bind(i64::try_from(position).expect("lines are capped"))
@@ -448,6 +467,8 @@ async fn write(
         .bind(line.vat_rate.map(|v| v.to_string()))
         .bind(line.project_id)
         .bind(line.activity_id)
+        .bind(line.discount_percent.map(|v| v.to_string()))
+        .bind(line.discount_amount)
         .execute(&mut *tx)
         .await?;
     }
@@ -499,7 +520,8 @@ pub async fn draft_due(app: &App, today: Date) -> Result<usize, ApiError> {
 
 async fn draft(tx: &mut SqliteConnection, row: &Row, date: Date) -> Result<i64, ApiError> {
     let lines: Vec<RecurringLine> = sqlx::query_as(
-        "SELECT description, quantity, unit, unit_price, vat_rate, project_id, activity_id
+        "SELECT description, quantity, unit, unit_price, vat_rate, project_id, activity_id,
+         discount_percent, discount_amount
          FROM recurring_line WHERE recurring_id = ? ORDER BY position",
     )
     .bind(row.id)
@@ -523,8 +545,8 @@ async fn draft(tx: &mut SqliteConnection, row: &Row, date: Date) -> Result<i64, 
             service_to: Some(to.to_string()),
             timesheet: false,
             invoice_type: None,
-            discount_percent: None,
-            discount_amount: None,
+            discount_percent: row.discount_percent.map(|d| d.0),
+            discount_amount: row.discount_amount,
             lines: lines
                 .into_iter()
                 .map(|l| LineInput {
@@ -537,8 +559,8 @@ async fn draft(tx: &mut SqliteConnection, row: &Row, date: Date) -> Result<i64, 
                     activity_id: l.activity_id,
                     time_entry_ids: Vec::new(),
                     cancels_line_id: None,
-                    discount_percent: None,
-                    discount_amount: None,
+                    discount_percent: l.discount_percent.map(|d| d.0),
+                    discount_amount: l.discount_amount,
                 })
                 .collect(),
         },

@@ -11934,6 +11934,19 @@
           "customer_name": {
             "type": "string"
           },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ends_on": {
             "type": [
               "string",
@@ -12022,6 +12035,20 @@
             "type": "integer",
             "format": "int64"
           },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Percent off the lines' net total; or else `discount_amount`, in the minor unit."
+          },
           "ends_on": {
             "type": [
               "string",
@@ -12094,6 +12121,19 @@
           },
           "description": {
             "type": "string"
+          },
+          "discount_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "project_id": {
             "type": [
