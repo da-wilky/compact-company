@@ -488,6 +488,7 @@
   "field.taken": "Already in use.",
   "field.too_long": "Too long.",
   "field.after_books_start": "Acquired after the books started: register it from its receipt line.",
+  "field.above_due": "More than is still due.",
   "help.simple_books.name": "Simple books",
   "help.simple_books.text": "An EÜR needs income, expenses and receipts. With simple books you work on two pages: under Income you record when a customer paid your invoice, under Expenses you upload receipts, choose what the money was for, and enter the amount including VAT and the day it was paid. If you pay through your private account, choose \"Private account\": the app then books a private deposit or withdrawal, and you import no statements. With a separate business account, set it up under Bank. Underneath, the app still books double-entry on SKR03/SKR04, so you can switch back at any time and your accountant sees everything. It is the default for a small business.",
   "help.title": "Help",

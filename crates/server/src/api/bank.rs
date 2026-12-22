@@ -738,6 +738,9 @@ pub async fn match_transaction(
                 let Some(amount) = amount.filter(|a| *a > 0 && part.amount > 0) else {
                     return Err(field_error(&key, FieldError::InvalidFormat));
                 };
+                if amount > crate::documents::amount_due(&mut tx, part.id).await? {
+                    return Err(field_error(&key, FieldError::AboveDue));
+                }
                 let payment: i64 = sqlx::query_scalar(
                     "INSERT INTO payment (document_id, date, amount, eur_amount, account_id,
                      user_id, created_at, bank_match_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)

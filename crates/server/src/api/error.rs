@@ -98,6 +98,7 @@ pub enum FieldError {
     NotShown,
     Taken,
     AfterBooksStart,
+    AboveDue,
 }
 
 impl ErrorCode {
@@ -236,6 +237,7 @@ impl FieldError {
         Self::NotShown,
         Self::Taken,
         Self::AfterBooksStart,
+        Self::AboveDue,
     ];
 
     pub fn key(self) -> String {

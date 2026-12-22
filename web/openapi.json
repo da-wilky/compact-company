@@ -9703,7 +9703,8 @@
           "locked",
           "not_shown",
           "taken",
-          "after_books_start"
+          "after_books_start",
+          "above_due"
         ]
       },
       "Figure": {

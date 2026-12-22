@@ -356,7 +356,7 @@ async fn a_partly_paid_partial_invoice_holds_up_its_final_invoice() {
         &mut owner,
         "POST",
         &format!("{path}/payments"),
-        json!({ "date": "2026-02-02", "amount": 197_500 }),
+        json!({ "date": "2026-02-02", "amount": 150_000 }),
     )
     .await;
     let final_path = format!("/api/documents/{}", draft["id"]);

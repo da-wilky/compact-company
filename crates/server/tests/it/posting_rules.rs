@@ -401,3 +401,47 @@ async fn payments_from_before_the_books_clear_the_invoice_in_turn_without_an_exc
     );
     assert_eq!(balances(&app, &mut owner).await["1200"], 0);
 }
+
+#[tokio::test]
+async fn a_payment_above_what_is_due_is_refused() {
+    let app = start(Config::default()).await;
+    let mut owner = app.setup_owner().await;
+    let customer = app.ready_to_issue(&mut owner).await;
+    set_taxation(&app, &mut owner, "cash").await;
+    app.ok(
+        &mut owner,
+        "POST",
+        "/api/books",
+        json!({ "chart": "skr03", "start_date": "2026-01-01" }),
+    )
+    .await;
+    let invoice = invoice(&app, &mut owner, customer).await;
+    let path = format!("/api/documents/{}/payments", invoice["id"]);
+    app.ok(
+        &mut owner,
+        "POST",
+        &path,
+        json!({ "date": today(), "amount": 100_000 }),
+    )
+    .await;
+    let refused = app
+        .as_browser(
+            &mut owner,
+            "POST",
+            &path,
+            json!({ "date": today(), "amount": 29_701 }),
+        )
+        .await;
+    assert_eq!(body(refused).await["fields"]["amount"], "above_due");
+    app.ok(
+        &mut owner,
+        "POST",
+        &path,
+        json!({ "date": today(), "amount": 29_700 }),
+    )
+    .await;
+    let balances = balances(&app, &mut owner).await;
+    assert_eq!(balances["1400"], 0);
+    assert_eq!(balances["1766"], 0);
+    assert_eq!(balances["1776"], -19_000);
+}

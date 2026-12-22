@@ -488,6 +488,7 @@
   "field.taken": "Bereits vergeben.",
   "field.too_long": "Zu lang.",
   "field.after_books_start": "Nach Beginn der Bücher angeschafft: aus der Belegzeile anlegen.",
+  "field.above_due": "Mehr als noch offen ist.",
   "help.simple_books.name": "Einfache Buchhaltung",
   "help.simple_books.text": "Für die EÜR genügt: Einnahmen, Ausgaben und Belege. In der einfachen Buchhaltung arbeiten Sie auf zwei Seiten: Unter Einnahmen tragen Sie ein, wann ein Kunde Ihre Rechnung bezahlt hat, unter Ausgaben laden Sie Belege hoch, wählen, wofür das Geld war, und geben den Betrag inklusive Umsatzsteuer und den Tag der Zahlung ein. Zahlen Sie über Ihr Privatkonto, wählen Sie „Privatkonto“: Die App bucht dann eine Privateinlage oder -entnahme, und Sie importieren keine Kontoauszüge. Mit einem eigenen Geschäftskonto richten Sie es unter Bank ein. Im Hintergrund bucht die App weiter doppelt auf SKR03/SKR04, so dass Sie jederzeit zurückwechseln können und Ihr Steuerberater alles sieht. Für Kleinunternehmer ist sie voreingestellt.",
   "help.title": "Hilfe",
