@@ -812,13 +812,10 @@ pub async fn document_pdf(
             issue_dates(&business, row.kind, &mut data, today(&business)?);
             let layout = layouts::for_document(&app, &mut db, row.kind, row.customer_id).await?;
             drop(db);
-            let (rendered, _) = render::render_blocking(layout, data, Vec::new())
+            let (rendered, _) = render::render_isolated(layout, data, Vec::new())
                 .await
                 .map_err(ApiError::layout)?;
-            (
-                rendered.pdf().map_err(ApiError::layout)?,
-                format!("draft-{id}"),
-            )
+            (rendered.pdf, format!("draft-{id}"))
         }
     };
     Ok((
@@ -933,7 +930,7 @@ pub async fn issue(
     } else {
         Vec::new()
     };
-    let (rendered, data) = render::render_blocking(layout, data, attachments)
+    let (rendered, data) = render::render_isolated(layout, data, attachments)
         .await
         .map_err(ApiError::layout)?;
     let not_shown = render::missing(&data, &rendered);
@@ -945,7 +942,7 @@ pub async fn issue(
                 .collect(),
         ));
     }
-    let mut pdf = rendered.pdf().map_err(ApiError::layout)?;
+    let mut pdf = rendered.pdf;
     if e_invoice {
         pdf = einvoice::mark_zugferd(&pdf).map_err(ApiError::internal)?;
     }

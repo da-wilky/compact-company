@@ -37,6 +37,7 @@ pub struct Browser {
 }
 
 pub async fn start(config: Config) -> TestApp {
+    compact_company::render::set_worker(env!("CARGO_BIN_EXE_compact-company").into());
     let dir = tempfile::tempdir().unwrap();
     let config = Config {
         data_dir: dir.path().join("data"),

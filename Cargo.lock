@@ -1071,6 +1071,7 @@ dependencies = [
  "reqwest",
  "rust-embed",
  "rust_decimal",
+ "rustix",
  "s3s",
  "s3s-fs",
  "serde",
