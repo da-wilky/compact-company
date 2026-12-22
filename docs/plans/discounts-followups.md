@@ -5,7 +5,7 @@ Done when: a recurring invoice's line and document discounts reach every draft i
 - [x] UStAE 14.5 Abs. 19 in legal sources; ADR 0031, ADR 0019 and comments give the corrected reason
 - [x] Partial invoice advance lines credit a negative VAT group by quantity, not price
 - [x] Recurring invoices store and draft line and document discounts
-- [ ] Web: recurring invoice editor takes the discounts
+- [x] Web: recurring invoice editor takes the discounts
 ## Decisions
 - Layouts must still show discounts, schema 2 stays (owner): the e-invoice carries them as allowances, so the PDF shows the same figures; UStAE 14.5 Abs. 19 does not require it for a discount already deducted from the net.
 ## Follow-ups

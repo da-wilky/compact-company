@@ -5,7 +5,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
-	import { decimalInput, parseDecimal, units } from '#lib/documents.ts';
+	import { decimalInput, discountInput, parseDecimal, parseDiscount, units } from '#lib/documents.ts';
 	import { formatDay } from '#lib/dates.ts';
 	import { confirm } from '#lib/confirm.svelte.ts';
 	import { t } from '#lib/i18n.svelte.ts';
@@ -13,7 +13,7 @@
 	import { session } from '#lib/session.svelte.ts';
 
 	type Recurring = Schemas['Recurring'];
-	type EditLine = { description: string; quantity: string; unit: Schemas['Unit']; price: string; vat: string };
+	type EditLine = { description: string; quantity: string; unit: Schemas['Unit']; price: string; vat: string; discount: string };
 
 	const owner = $derived(session.view?.user?.role === 'owner');
 	let list = $state<Recurring[]>([]);
@@ -42,6 +42,7 @@
 	let endsOn = $state('');
 	let paused = $state(false);
 	let lines = $state<EditLine[]>([]);
+	let discount = $state('');
 	let formError = $state<ApiError>();
 
 	const currency = $derived(customers.find((c) => c.id === customerId)?.currency ?? 'EUR');
@@ -74,23 +75,35 @@
 					quantity: decimalInput(l.quantity),
 					unit: l.unit,
 					price: moneyInput(l.unit_price, lineCurrency),
-					vat: decimalInput(l.vat_rate)
+					vat: decimalInput(l.vat_rate),
+					discount: discountInput(l.discount_percent, l.discount_amount, lineCurrency)
 				}))
-			: [{ description: '', quantity: '1', unit: 'month', price: '', vat: '' }];
+			: [{ description: '', quantity: '1', unit: 'month', price: '', vat: '', discount: '' }];
+		discount = discountInput(item?.discount_percent, item?.discount_amount, lineCurrency);
 		formError = undefined;
 		open = true;
 	}
 
 	function body(): Schemas['RecurringInput'] | undefined {
 		if (!customerId) return;
-		const parsed = lines.map((l) => ({
+		const fields: Record<string, Schemas['FieldError']> = {};
+		const off = (text: string, key: string) => {
+			const parsed = parseDiscount(text, currency);
+			if (typeof parsed === 'number') {
+				fields[key] = 'invalid_format';
+				return { discount_percent: null, discount_amount: null };
+			}
+			return parsed;
+		};
+		const parsed = lines.map((l, i) => ({
 			description: l.description,
 			quantity: parseDecimal(l.quantity),
 			unit: l.unit,
 			unit_price: parseMoney(l.price, currency),
-			vat_rate: parseDecimal(l.vat)
+			vat_rate: parseDecimal(l.vat),
+			...off(l.discount, `lines.${i}.discount_amount`)
 		}));
-		const fields: Record<string, Schemas['FieldError']> = {};
+		const total = off(discount, 'discount_amount');
 		parsed.forEach((l, i) => {
 			if (l.quantity == null || Number.isNaN(l.quantity)) fields[`lines.${i}.quantity`] = 'invalid_format';
 			if (Number.isNaN(l.unit_price)) fields[`lines.${i}.unit_price`] = 'invalid_format';
@@ -110,6 +123,7 @@
 			next_date: nextDate,
 			ends_on: endsOn || null,
 			paused,
+			...total,
 			lines: parsed as Schemas['LineInput'][]
 		};
 	}
@@ -269,16 +283,26 @@
 				<Field label={t('documents.vat')} error={fieldError(`lines.${i}.vat_rate`)}>
 					<input inputmode="decimal" bind:value={line.vat} />
 				</Field>
+				<Field label={t('documents.discount')} error={fieldError(`lines.${i}.discount_amount`) ?? fieldError(`lines.${i}.discount_percent`)}>
+					<input inputmode="decimal" bind:value={line.discount} placeholder={t('documents.discount_placeholder')} />
+				</Field>
 				<div class="line-actions">
 					<button type="button" class="ghost icon" aria-label={t('app.remove')} disabled={lines.length === 1} onclick={() => lines.splice(i, 1)}><Icon name="close" size={18} /></button>
 				</div>
 			</div>
 		{/each}
 		<div>
-			<button type="button" class="ghost" onclick={() => lines.push({ description: '', quantity: '1', unit: 'month', price: '', vat: '' })}>
+			<button type="button" class="ghost" onclick={() => lines.push({ description: '', quantity: '1', unit: 'month', price: '', vat: '', discount: '' })}>
 				<Icon name="plus" size={18} />{t('documents.add_line')}
 			</button>
 		</div>
+		<Field
+			label={t('documents.discount_total')}
+			error={fieldError('discount_amount') ?? fieldError('discount_percent')}
+			note={t('documents.discount_note')}
+		>
+			<input inputmode="decimal" bind:value={discount} placeholder={t('documents.discount_placeholder')} />
+		</Field>
 		{#if editing}
 			<Field label={t('recurring.paused')} inline>
 				<input type="checkbox" bind:checked={paused} />

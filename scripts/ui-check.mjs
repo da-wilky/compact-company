@@ -513,7 +513,8 @@ try {
 		interval: 'monthly',
 		period: 'arrears',
 		next_date: '2026-09-30',
-		lines: [{ description: 'Wartungspauschale', quantity: '1', unit: 'month', unit_price: 12000 }]
+		discount_percent: '5',
+		lines: [{ description: 'Wartungspauschale', quantity: '1', unit: 'month', unit_price: 12000, discount_amount: 2000 }]
 	});
 	await screen('document-final-draft', `${origin}/documents/${finalDraft.id}`);
 	await api('POST', `/api/documents/${finalDraft.id}/issue`);
@@ -523,6 +524,11 @@ try {
 	await screen('hint-dialog', `${origin}/business`, () => click('.hint'));
 	await screen('recurring', `${origin}/recurring`);
 	await screen('recurring-edit', `${origin}/recurring`, () => click('.card-list .row'));
+	await screen('recurring-edit-end', `${origin}/recurring`, async () => {
+		await click('.card-list .row');
+		await settle();
+		await evaluate("document.querySelector('dialog .buttons').scrollIntoView()");
+	});
 	await screen('document-final', `${origin}/documents/${finalDraft.id}`);
 	await screen('customers', `${origin}/customers`);
 	await screen('customer', `${origin}/customers/${krume.id}`);
