@@ -303,6 +303,11 @@ Nr. 8: "den anzuwendenden Steuersatz sowie den auf das Entgelt entfallenden Steu
 
 A discount already taken off the invoice lowers the Entgelt itself, split by VAT rate; one agreed in advance but not yet taken (Skonto) must be stated; one granted after the invoice corrects the tax under § 17.
 
+UStAE 14.5 Abs. 19, read 2026-12-22 in the BMF consolidated version "Stand 13. November 2026" (Umsatzsteuer-Anwendungserlass-aktuell.pdf, page 535–536):
+> Zusätzlich ist jede im Voraus vereinbarte Minderung des Entgelts, sofern sie nicht bereits im Entgelt berücksichtigt ist, anzugeben (§ 14 Abs. 4 Satz 1 Nr. 7 UStG). Dies bezieht sich nur auf solche Vereinbarungen, die der Leistungsempfänger gegenüber dem leistenden Unternehmer unmittelbar geltend machen kann. […] Insbesondere im Fall der Vereinbarung von Boni, Skonti und Rabatten, bei denen im Zeitpunkt der Rechnungserstellung die Höhe der Entgeltminderung nicht feststeht, ist in der Rechnung eindeutig auf die Vereinbarung hinzuweisen. Für eine leichte und eindeutige Nachprüfbarkeit ist eine hinreichend genaue Bezeichnung erforderlich (z. B. durch Benennung des entsprechenden Vertrages). […] Die spätere Zahlung aufgrund einer solchen Vereinbarung stellt eine Änderung der Bemessungsgrundlage dar (§ 17 UStG, vgl. auch Abschnitt 17.1), eine Rechnungsberichtigung im Sinne von § 31 Abs. 5 UStDV ist dann nicht erforderlich. […] Bei Skontovereinbarungen genügt eine Angabe wie z. B. „2 % Skonto bei Zahlung bis" den Anforderungen des § 14 Abs. 4 Satz 1 Nr. 7 UStG. Das Skonto muss nicht betragsmäßig (weder mit dem Bruttobetrag noch mit dem Nettobetrag zzgl. USt) ausgewiesen werden.
+
+For the app: a discount deducted on the invoice is "bereits im Entgelt berücksichtigt" and need not be stated by law; layouts show it anyway, to match the e-invoice (ADR 0031). A Skonto needs only its terms on the invoice, e.g. "2 % Skonto bei Zahlung bis …"; its amount follows as a § 17 correction when the customer takes it.
+
 ## § 277 Abs. 1 HGB, § 22 Abs. 2 Nr. 1 UStG – Recording discounts
 
 Read 2026-12-21 at https://www.gesetze-im-internet.de/hgb/__277.html and https://www.gesetze-im-internet.de/ustg_1980/__22.html; quoted in fragments.
@@ -323,8 +328,6 @@ Read 2026-12-21 in the KoSIT validator configuration XRechnung 3.0.2 (2026-08-31
 - BR-DEC-01, -02, -24, -25: allowance amounts and base amounts (BT-92, BT-93, BT-136, BT-137) have at most 2 decimals.
 
 ## Not yet checked against the primary text
-
-- UStAE 14.5 Abs. 19, how Rabatt-, Bonus- and Skontovereinbarungen are stated on an invoice (the BMF and ustae.de could not be fetched on 2026-12-21)
 
 - EN 16931 / XRechnung type codes for partial and final invoices (a standard, not law): built on 326 for a partial invoice and 380 with the paid amount (BT-113) for a final invoice, one note per deduction and its latest deduction as preceding invoice reference (BG-3; the CII schema takes only one), as secondary sources describe BR-DE-17 (allowed: 326, 380, 384, 389, 381, 875, 876, 877; 875–877 for construction). The KoSIT validator (configuration XRechnung 3.0.2, 2026-08-31) accepts them in CI; the KoSIT specification itself was not read.
 - § 170 AO, when the Festsetzungsfrist starts

@@ -400,7 +400,8 @@ pub fn mandatory(data: &Data) -> Vec<(String, Vec<String>)> {
             &format!("lines.{i}.quantity"),
             vec![number(line.quantity, lang)],
         );
-        // § 14 Abs. 4 Nr. 7 UStG: every discount the price does not already include
+        // not a legal duty for a discount already in the net (UStAE 14.5 Abs. 19), but the
+        // e-invoice carries it as an allowance and quantity × price must add up to the amount
         if let Some(discount) = &line.discount {
             need(
                 &format!("lines.{i}.discount"),

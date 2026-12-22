@@ -14,7 +14,7 @@ use crate::{
 
 /// Version of [`Data`], the data layouts receive (ADR 0019); raise it when a field is renamed,
 /// removed or retyped, not when one is added; or when a layout ignoring a new field would print
-/// a document the law finds incomplete (2: discounts).
+/// figures that do not add up or differ from the e-invoice (2: discounts).
 pub const SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]

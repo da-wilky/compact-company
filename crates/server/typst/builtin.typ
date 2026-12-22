@@ -112,7 +112,7 @@
   ))
 }
 
-// § 14 Abs. 4 Nr. 7 UStG: the discount, split by VAT rate when there are several
+// the discount as the e-invoice carries it, split by VAT rate when there are several
 #let _totals(data) = {
   let rows = ()
   let d = data.discount
