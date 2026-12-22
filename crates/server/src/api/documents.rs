@@ -497,11 +497,17 @@ fn advance_lines(quote: &Data, percent: Option<Decimal>) -> Vec<Line> {
             if several {
                 description.push_str(&format!(" ({} % USt)", group.rate.normalize()));
             }
+            // BR-27: a group netting below zero is credited by quantity, never by price
             Line {
                 description,
-                quantity: Decimal::ONE,
+                quantity: if group.net < Decimal::ZERO {
+                    -Decimal::ONE
+                } else {
+                    Decimal::ONE
+                },
                 unit: Unit::LumpSum,
-                unit_price: percent.map(|p| rules::minor(group.net * p / Decimal::ONE_HUNDRED)),
+                unit_price: percent
+                    .map(|p| rules::minor(group.net.abs() * p / Decimal::ONE_HUNDRED)),
                 vat_rate: Some(group.rate),
                 project_id: None,
                 activity_id: None,
