@@ -35,6 +35,8 @@ pub struct PrivateItem {
     pub file_name: Option<String>,
     #[serde(skip)]
     pub file_type: Option<String>,
+    /// ISO date it was contributed as a fixed asset; its Nutzungseinlage ends the month before.
+    pub contributed: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
     /// Oldest first.
@@ -58,9 +60,14 @@ impl PrivateItem {
         i32::from(self.life_years) * 12
     }
 
-    /// The last month of its life, the month of purchase counting in full (§ 7 Abs. 1 Satz 4 EStG).
+    /// The last month of its life or before it was contributed, the month of purchase counting in
+    /// full (§ 7 Abs. 1 Satz 4 EStG).
     fn last_month(&self) -> i32 {
-        self.first_month() + self.life_months() - 1
+        let end = self.first_month() + self.life_months() - 1;
+        self.contributed
+            .as_deref()
+            .and_then(month_index)
+            .map_or(end, |c| end.min(c - 1))
     }
 
     fn percent(&self, month: i32) -> i64 {
@@ -108,6 +115,19 @@ impl PrivateItem {
     pub fn years(&self) -> Vec<i16> {
         self.life().filter(|y| self.business(*y) != 0).collect()
     }
+
+    /// Contributed on `date`: its cost less the depreciation of the months before, which caps the
+    /// Einlagewert within three years of the purchase (§ 6 Abs. 1 Nr. 5 Sätze 1 and 2 EStG), and
+    /// the months of its life left.
+    pub fn contribution(&self, date: &str) -> (i64, i16) {
+        let month = month_index(date).expect("dates are checked first");
+        let elapsed = (month - self.first_month()).clamp(0, self.life_months());
+        let written_off = round(
+            Decimal::from(self.cost) * Decimal::from(elapsed) / Decimal::from(self.life_months()),
+        );
+        let left = i16::try_from(self.life_months() - elapsed).expect("lives fit");
+        (self.cost - written_off, left)
+    }
 }
 
 async fn load(
@@ -126,17 +146,23 @@ async fn load(
 }
 
 pub async fn all(db: &mut SqliteConnection) -> Result<Vec<PrivateItem>, sqlx::Error> {
-    let items = sqlx::query_as("SELECT * FROM private_item ORDER BY acquired, id")
-        .fetch_all(&mut *db)
-        .await?;
+    let items = sqlx::query_as(
+        "SELECT i.*, (SELECT a.acquired FROM asset a WHERE a.private_item_id = i.id) AS contributed
+         FROM private_item i ORDER BY i.acquired, i.id",
+    )
+    .fetch_all(&mut *db)
+    .await?;
     load(db, items).await
 }
 
 pub async fn find(db: &mut SqliteConnection, id: i64) -> Result<Option<PrivateItem>, sqlx::Error> {
-    let item = sqlx::query_as("SELECT * FROM private_item WHERE id = ?")
-        .bind(id)
-        .fetch_optional(&mut *db)
-        .await?;
+    let item = sqlx::query_as(
+        "SELECT i.*, (SELECT a.acquired FROM asset a WHERE a.private_item_id = i.id) AS contributed
+         FROM private_item i WHERE i.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&mut *db)
+    .await?;
     Ok(load(db, item.into_iter().collect()).await?.pop())
 }
 
@@ -222,6 +248,7 @@ mod tests {
             file: None,
             file_name: None,
             file_type: None,
+            contributed: None,
             created_at: 0,
             updated_at: 0,
             shares: shares
@@ -265,6 +292,21 @@ mod tests {
         assert_eq!(phone.business(2029), 8_681);
         let whole: i64 = phone.life().map(|y| phone.depreciation(y)).sum();
         assert_eq!(whole, 125_000);
+    }
+
+    #[test]
+    fn a_contribution_ends_the_nutzungseinlage_with_the_month_before() {
+        let mut laptop = item(
+            "2026-03-17",
+            144_000,
+            3,
+            &[("2026-08", 30), ("2027-04", 45)],
+        );
+        assert_eq!(laptop.contribution("2027-07-01"), (80_000, 20));
+        laptop.contributed = Some("2027-07-01".to_owned());
+        assert_eq!(laptop.years(), vec![2026, 2027]);
+        assert_eq!(laptop.business(2027), 3 * 1_200 + 3 * 1_800);
+        assert_eq!(laptop.depreciation(2027), 6 * 4_000);
     }
 
     #[test]

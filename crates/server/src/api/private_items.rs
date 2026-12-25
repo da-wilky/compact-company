@@ -124,6 +124,7 @@ async fn fields(
         file: before.and_then(|b| b.file.clone()),
         file_name: before.and_then(|b| b.file_name.clone()),
         file_type: before.and_then(|b| b.file_type.clone()),
+        contributed: before.and_then(|b| b.contributed.clone()),
         created_at: before.map_or(0, |b| b.created_at),
         updated_at: before.map_or(0, |b| b.updated_at),
         shares,
@@ -136,7 +137,7 @@ async fn fields(
 
 /// Refuses a change to a booked or closed year: its months' shares and the purchase it
 /// depreciates stay as they were.
-async fn fixed(
+pub(super) async fn fixed(
     db: &mut SqliteConnection,
     before: &PrivateItem,
     after: &PrivateItem,

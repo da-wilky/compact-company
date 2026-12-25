@@ -250,3 +250,143 @@ async fn a_private_laptop_books_its_business_share_against_private_deposits() {
         files.iter().map(|(n, _)| n).collect::<Vec<_>>()
     );
 }
+
+#[tokio::test]
+async fn a_contributed_laptop_becomes_a_fixed_asset_at_its_einlagewert() {
+    let app = start(Config::default()).await;
+    let last = this_year() - 1;
+    let first = last - 1;
+    let mut owner = books(&app, first).await;
+    let item = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/private-items",
+            laptop(
+                first,
+                json!([{ "month": format!("{first}-08"), "percent": 30 }]),
+            ),
+        )
+        .await;
+    let office = app
+        .ok(&mut owner, "GET", "/api/accounts", json!({}))
+        .await
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["number"] == "0650")
+        .unwrap()["id"]
+        .clone();
+    let contribution = |cost: i64, acquired: String| {
+        json!({ "name": "Laptop", "kind": "office", "method": "straight_line",
+                "life_months": 20, "account_id": office, "acquired": acquired, "cost": cost,
+                "contributed": true, "private_item_id": item["id"] })
+    };
+
+    let (status_code, error) = status(
+        &app,
+        &mut owner,
+        "POST",
+        "/api/assets",
+        contribution(80_001, format!("{last}-07-01")),
+    )
+    .await;
+    assert_eq!(status_code, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        error["fields"]["cost"], "invalid_format",
+        "within three years of the purchase at most its cost less the depreciation since"
+    );
+    let (_, error) = status(
+        &app,
+        &mut owner,
+        "POST",
+        "/api/assets",
+        contribution(80_000, format!("{}-12-31", first - 1)),
+    )
+    .await;
+    assert_eq!(error["fields"]["acquired"], "invalid_format", "{error}");
+    let asset = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/assets",
+            contribution(80_000, format!("{last}-07-01")),
+        )
+        .await;
+    let (_, error) = status(
+        &app,
+        &mut owner,
+        "POST",
+        "/api/assets",
+        contribution(50_000, format!("{last}-08-01")),
+    )
+    .await;
+    assert_eq!(error["fields"]["private_item_id"], "taken");
+
+    let listing = app.ok(&mut owner, "GET", "/api/assets", json!({})).await;
+    assert_eq!(listing["due"], json!([first, last]));
+    let schedule = &listing["private_items"][0]["schedule"];
+    assert_eq!(schedule.as_array().unwrap().len(), 2);
+    assert_eq!(schedule[1]["business"], 7_200);
+    assert_eq!(asset["schedule"][0]["depreciation"], 24_000);
+
+    app.ok(
+        &mut owner,
+        "POST",
+        "/api/assets/depreciation",
+        json!({ "year": last }),
+    )
+    .await;
+    let postings = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/postings?from={last}-01-01&to={last}-12-31"),
+            json!({}),
+        )
+        .await;
+    let described: Vec<(String, String)> = postings
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["date"].as_str().unwrap().to_owned(),
+                p["description"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        described,
+        vec![
+            (format!("{last}-07-01"), "Einlage Laptop".to_owned()),
+            (
+                format!("{last}-12-31"),
+                format!("Abschreibung {last} Laptop")
+            ),
+            (
+                format!("{last}-12-31"),
+                format!("Nutzungseinlage {last} Laptop")
+            ),
+        ]
+    );
+    let euer = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/tax/euer?year={last}"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(euer["deposits"], 80_000 + 7_200);
+    let register = app
+        .ok(
+            &mut owner,
+            "GET",
+            &format!("/api/assets/register?year={last}"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(register["groups"]["office"]["additions"], 80_000);
+    assert_eq!(register["groups"]["office"]["end"], 56_000);
+}

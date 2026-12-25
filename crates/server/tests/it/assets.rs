@@ -155,7 +155,7 @@ async fn a_laptop_depreciates_pro_rata_and_a_monitor_is_written_off_at_once() {
             "POST",
             "/api/assets",
             json!({ "name": "Laptop", "kind": "office", "method": "straight_line",
-                    "life_years": 3, "receipt_line_id": line("Laptop") }),
+                    "life_months": 36, "receipt_line_id": line("Laptop") }),
         )
         .await;
     assert_eq!(laptop["cost"], 180_000);
@@ -180,7 +180,7 @@ async fn a_laptop_depreciates_pro_rata_and_a_monitor_is_written_off_at_once() {
         "POST",
         "/api/assets",
         json!({ "name": "Drucker", "kind": "office", "method": "straight_line",
-                "life_years": 3, "account_id": office, "acquired": format!("{last}-01-01"),
+                "life_months": 36, "account_id": office, "acquired": format!("{last}-01-01"),
                 "cost": 50_000 }),
     )
     .await;
@@ -276,7 +276,7 @@ async fn a_laptop_depreciates_pro_rata_and_a_monitor_is_written_off_at_once() {
         "PUT",
         &format!("/api/assets/{}", laptop["id"]),
         json!({ "name": "Laptop", "kind": "office", "method": "straight_line",
-                "life_years": 4, "receipt_line_id": line("Laptop") }),
+                "life_months": 48, "receipt_line_id": line("Laptop") }),
     )
     .await;
     assert_eq!(error["code"], "asset_booked");
@@ -312,7 +312,7 @@ async fn a_disposal_books_depreciation_through_its_month_and_writes_off_the_rest
             &mut owner,
             "POST",
             "/api/assets",
-            json!({ "name": name, "kind": kind, "method": "straight_line", "life_years": life,
+            json!({ "name": name, "kind": kind, "method": "straight_line", "life_months": life * 12,
                     "account_id": id, "acquired": format!("{last}-01-10"), "cost": cost }),
         )
         .await

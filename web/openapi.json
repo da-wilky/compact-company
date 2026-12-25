@@ -6818,6 +6818,7 @@
           "cost",
           "net",
           "method",
+          "contributed",
           "created_at",
           "updated_at"
         ],
@@ -6830,6 +6831,10 @@
           "acquired": {
             "type": "string",
             "description": "ISO date."
+          },
+          "contributed": {
+            "type": "boolean",
+            "description": "Contributed after the books started at its Einlagewert, booked against Privateinlagen."
           },
           "cost": {
             "type": "integer",
@@ -6854,13 +6859,13 @@
           "kind": {
             "$ref": "#/components/schemas/AssetKind"
           },
-          "life_years": {
+          "life_months": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int32",
-            "description": "Whole years, for straight-line depreciation."
+            "description": "Months, for straight-line depreciation; for a contribution its remaining life."
           },
           "method": {
             "$ref": "#/components/schemas/Method"
@@ -6872,6 +6877,14 @@
             "type": "integer",
             "format": "int64",
             "description": "EUR cents without VAT, which the low-value limit is tested on."
+          },
+          "private_item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The private item it was until it was contributed."
           },
           "receipt_line_id": {
             "type": [
@@ -6953,7 +6966,11 @@
               "string",
               "null"
             ],
-            "description": "ISO date; the receipt's date when unset."
+            "description": "ISO date; the receipt's date when unset; for a contribution the day it was contributed."
+          },
+          "contributed": {
+            "type": "boolean",
+            "description": "Contributed after the books started, booked against Privateinlagen."
           },
           "cost": {
             "type": [
@@ -6961,18 +6978,18 @@
               "null"
             ],
             "format": "int64",
-            "description": "EUR cents, without a receipt line; the low-value limit is tested on it too."
+            "description": "EUR cents, without a receipt line; for a contribution its Einlagewert; the low-value limit\nis tested on it too."
           },
           "kind": {
             "$ref": "#/components/schemas/AssetKind"
           },
-          "life_years": {
+          "life_months": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int32",
-            "description": "Whole years, for straight-line depreciation."
+            "description": "Months, for straight-line depreciation; for a contribution the remaining life."
           },
           "method": {
             "$ref": "#/components/schemas/Method"
@@ -6982,6 +6999,14 @@
               "string",
               "null"
             ]
+          },
+          "private_item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The private item contributed; within three years of its purchase the Einlagewert is at\nmost its cost less the depreciation since."
           },
           "receipt_line_id": {
             "type": [
@@ -11416,6 +11441,13 @@
           "acquired": {
             "type": "string",
             "description": "ISO date."
+          },
+          "contributed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO date it was contributed as a fixed asset; its Nutzungseinlage ends the month before."
           },
           "cost": {
             "type": "integer",
