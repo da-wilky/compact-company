@@ -425,6 +425,7 @@
   "error.anonymisation_not_due": "Das Jahr darf noch nicht anonymisiert werden; siehe, was es zurückhält.",
   "error.archived": "Das ist archiviert und für neue Arbeit geschlossen.",
   "error.asset_booked": "Die Abschreibung ist gebucht; nur der Name lässt sich noch ändern.",
+  "error.private_item_booked": "Für gebuchte oder abgeschlossene Jahre bleiben Kauf, Kosten, Nutzungsdauer und Anteile, wie sie sind.",
   "error.automatic_posting": "Diese Buchung gehört zu einem Dokument oder einer Zahlung; stornieren Sie stattdessen diese.",
   "error.backup_not_configured": "Sicherungen brauchen einen Abschnitt [backup] in der Serverkonfiguration.",
   "error.bank_matched": "Dies stammt aus einem Bankumsatz; heben Sie dessen Zuordnung auf der Bankseite auf.",

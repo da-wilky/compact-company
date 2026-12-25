@@ -11,6 +11,7 @@ use super::{
     documents::{business, rule_error, today},
     error::{ApiError, ErrorCode, FieldError, Json, Path, Query},
     input::{Check, field_error},
+    private_items::PrivateItemView,
 };
 use crate::{
     App,
@@ -18,6 +19,7 @@ use crate::{
     audit,
     auth::{Auth, OwnerOnly, OwnerOrAccountant, now},
     books,
+    private_items::{self, PrivateItem},
     rules::round,
     settings::Business,
 };
@@ -63,7 +65,9 @@ pub struct AssetCandidate {
 pub struct Assets {
     assets: Vec<AssetView>,
     candidates: Vec<AssetCandidate>,
-    /// Finished years with depreciation still to book.
+    /// Private items used partly for the business, booked with the depreciation.
+    private_items: Vec<PrivateItemView>,
+    /// Finished years with depreciation or a Nutzungseinlage still to book.
     due: Vec<i16>,
 }
 
@@ -168,6 +172,7 @@ async fn due_years(
     db: &mut SqliteConnection,
     business: &Business,
     all: &[Asset],
+    private: &[PrivateItem],
 ) -> Result<Vec<i16>, ApiError> {
     let Some(from) = assets::first_open_year(db).await? else {
         return Ok(Vec::new());
@@ -177,19 +182,28 @@ async fn due_years(
     for asset in all {
         years.extend(assets::due(db, asset, from, through).await?);
     }
+    for item in private {
+        years.extend(private_items::due(db, item, from, through).await?);
+    }
     Ok(years.into_iter().collect())
 }
 
 async fn listing(db: &mut SqliteConnection, business: &Business) -> Result<Assets, ApiError> {
     let all = assets::all(db).await?;
-    let due = due_years(db, business, &all).await?;
+    let private = private_items::all(db).await?;
+    let due = due_years(db, business, &all, &private).await?;
     let mut views = Vec::new();
     for asset in all {
         views.push(view(db, asset).await?);
     }
+    let mut private_views = Vec::new();
+    for item in private {
+        private_views.push(super::private_items::view(db, item).await?);
+    }
     Ok(Assets {
         assets: views,
         candidates: candidates(db, business, None, None).await?,
+        private_items: private_views,
         due,
     })
 }
@@ -492,6 +506,13 @@ pub async fn book_depreciation(
     for asset in assets::all(&mut tx).await? {
         for year in assets::due(&mut tx, &asset, from, input.year).await? {
             assets::book(&mut tx, auth.user.id, &asset, year)
+                .await
+                .map_err(rule_error)?;
+        }
+    }
+    for item in private_items::all(&mut tx).await? {
+        for year in private_items::due(&mut tx, &item, from, input.year).await? {
+            private_items::book(&mut tx, auth.user.id, &item, year)
                 .await
                 .map_err(rule_error)?;
         }

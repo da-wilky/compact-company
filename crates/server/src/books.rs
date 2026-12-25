@@ -376,6 +376,7 @@ pub struct Source {
     pub receipt_payment_id: Option<i64>,
     pub bank_match_id: Option<i64>,
     pub asset_id: Option<i64>,
+    pub private_item_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -411,8 +412,8 @@ pub async fn book(
     posting.lines = merged;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO posting (date, description, reverses_id, document_id, payment_id, receipt_id,
-         receipt_payment_id, bank_match_id, asset_id, user_id,
-         created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+         receipt_payment_id, bank_match_id, asset_id, private_item_id, user_id,
+         created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(&posting.date)
     .bind(&posting.description)
@@ -423,6 +424,7 @@ pub async fn book(
     .bind(posting.source.receipt_payment_id)
     .bind(posting.source.bank_match_id)
     .bind(posting.source.asset_id)
+    .bind(posting.source.private_item_id)
     .bind(user_id)
     .bind(now())
     .fetch_one(&mut *tx)
@@ -463,7 +465,8 @@ pub async fn reverse(
         .fetch_one(&mut *tx)
         .await?;
     let source: Source = sqlx::query_as(
-        "SELECT document_id, payment_id, receipt_id, receipt_payment_id, bank_match_id, asset_id
+        "SELECT document_id, payment_id, receipt_id, receipt_payment_id, bank_match_id, asset_id,
+         private_item_id
          FROM posting WHERE id = ?",
     )
     .bind(id)

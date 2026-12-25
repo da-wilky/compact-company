@@ -68,6 +68,7 @@ pub enum ErrorCode {
     YearClosed,
     HasAsset,
     AssetBooked,
+    PrivateItemBooked,
     DepreciationDue,
     HasInvoices,
     FinalInvoiceSettled,
@@ -143,6 +144,7 @@ impl ErrorCode {
         Self::YearClosed,
         Self::HasAsset,
         Self::AssetBooked,
+        Self::PrivateItemBooked,
         Self::DepreciationDue,
         Self::HasInvoices,
         Self::FinalInvoiceSettled,
@@ -203,6 +205,7 @@ impl ErrorCode {
             | Self::YearClosed
             | Self::HasAsset
             | Self::AssetBooked
+            | Self::PrivateItemBooked
             | Self::DepreciationDue
             | Self::HasInvoices
             | Self::FinalInvoiceSettled

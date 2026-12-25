@@ -425,6 +425,7 @@
   "error.anonymisation_not_due": "The year may not be anonymised yet; see what holds it back.",
   "error.archived": "This is archived and closed to new work.",
   "error.asset_booked": "Its depreciation is booked; only the name can still be changed.",
+  "error.private_item_booked": "Booked or closed years keep their purchase, cost, useful life and shares as they are.",
   "error.automatic_posting": "This posting belongs to a document or payment; cancel that instead.",
   "error.backup_not_configured": "Backups need a [backup] section in the server configuration.",
   "error.bank_matched": "This comes from a bank transaction; undo its match on the bank page.",

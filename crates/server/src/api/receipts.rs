@@ -26,7 +26,7 @@ use crate::{
     rules::{self, Column},
 };
 
-const MAX_FILE: usize = 20 << 20;
+pub(super) const MAX_FILE: usize = 20 << 20;
 const MAX_LINES: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -176,7 +176,7 @@ pub struct ReceiptUpload {
 }
 
 /// The media type of an accepted upload, from its first bytes.
-fn sniff(bytes: &[u8]) -> Option<&'static str> {
+pub(super) fn sniff(bytes: &[u8]) -> Option<&'static str> {
     let text = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let start = text
         .iter()

@@ -119,6 +119,14 @@ pub async fn close_year(
             return Err(ApiError::new(ErrorCode::DepreciationDue));
         }
     }
+    for item in crate::private_items::all(&mut tx).await? {
+        if !crate::private_items::due(&mut tx, &item, year, year)
+            .await?
+            .is_empty()
+        {
+            return Err(ApiError::new(ErrorCode::DepreciationDue));
+        }
+    }
     let closed_at = now();
     let files = archive_files(&app, &mut tx, &business, books.chart, year, closed_at).await?;
     let archive = tar_gz(files, closed_at, SUMS)?;
@@ -339,6 +347,22 @@ async fn archive_files(
     for (id, file, name) in receipts {
         let name = file_name(name.as_deref().unwrap_or("file"));
         files.push((format!("receipts/{id}-{name}"), stored(app, &file).await?));
+    }
+    let invoices: Vec<(i64, String, Option<String>)> = sqlx::query_as(
+        "SELECT i.id, i.file, i.file_name FROM private_item i WHERE i.file IS NOT NULL
+         AND EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
+                     AND p.date >= ? AND p.date <= ?) ORDER BY i.id",
+    )
+    .bind(&from)
+    .bind(&to)
+    .fetch_all(&mut *db)
+    .await?;
+    for (id, file, name) in invoices {
+        let name = file_name(name.as_deref().unwrap_or("file"));
+        files.push((
+            format!("private-items/{id}-{name}"),
+            stored(app, &file).await?,
+        ));
     }
     let statements: Vec<(i64, String, Option<String>)> = sqlx::query_as(
         "SELECT i.id, i.file, i.file_name FROM bank_import i WHERE EXISTS (

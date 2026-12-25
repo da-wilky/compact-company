@@ -28,6 +28,7 @@ mod openapi;
 mod overview;
 mod partial_invoices;
 mod posting_rules;
+mod private_items;
 mod process;
 mod projects;
 mod quotes;

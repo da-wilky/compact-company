@@ -3496,6 +3496,218 @@
         }
       }
     },
+    "/api/private-items": {
+      "post": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Registers a private item used partly for the business.",
+        "operationId": "create_private_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateItemView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/private-items/{id}": {
+      "put": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Changes a private item; a booked or closed year keeps its months' shares, and once anything\nis booked the purchase stays as it is.",
+        "operationId": "put_private_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateItemView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Deletes a private item registered by mistake, while nothing of it is booked.",
+        "operationId": "delete_private_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/private-items/{id}/file": {
+      "get": {
+        "tags": [
+          "books"
+        ],
+        "summary": "The attached invoice.",
+        "operationId": "private_item_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Attaches the invoice of the purchase as proof, until a year of the item is booked.",
+        "operationId": "put_private_item_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateItemView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/process-documentation": {
       "get": {
         "tags": [
@@ -6830,6 +7042,7 @@
         "required": [
           "assets",
           "candidates",
+          "private_items",
           "due"
         ],
         "properties": {
@@ -6851,7 +7064,14 @@
               "type": "integer",
               "format": "int32"
             },
-            "description": "Finished years with depreciation still to book."
+            "description": "Finished years with depreciation or a Nutzungseinlage still to book."
+          },
+          "private_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivateItemView"
+            },
+            "description": "Private items used partly for the business, booked with the depreciation."
           }
         }
       },
@@ -9499,6 +9719,7 @@
           "year_closed",
           "has_asset",
           "asset_booked",
+          "private_item_booked",
           "depreciation_due",
           "has_invoices",
           "final_invoice_settled",
@@ -10036,6 +10257,24 @@
           "partial",
           "final"
         ]
+      },
+      "InvoiceUpload": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "binary",
+              "minimum": 0
+            },
+            "description": "The invoice of the purchase as PDF or image.",
+            "contentMediaType": "application/octet-stream"
+          }
+        }
       },
       "Kind": {
         "type": "string",
@@ -11017,6 +11256,14 @@
             ],
             "format": "int64"
           },
+          "private_item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The private item whose Nutzungseinlage it books."
+          },
           "receipt_id": {
             "type": [
               "integer",
@@ -11152,6 +11399,157 @@
           "normal",
           "high"
         ]
+      },
+      "PrivateItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "acquired",
+          "cost",
+          "life_years",
+          "created_at",
+          "updated_at",
+          "shares"
+        ],
+        "properties": {
+          "acquired": {
+            "type": "string",
+            "description": "ISO date."
+          },
+          "cost": {
+            "type": "integer",
+            "format": "int64",
+            "description": "EUR cents."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "life_years": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "description": "Oldest first."
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrivateItemInput": {
+        "type": "object",
+        "properties": {
+          "acquired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO date of the purchase, also before the books start."
+          },
+          "cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "EUR cents it cost, VAT included."
+          },
+          "life_years": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "description": "The business share from each month on, at most 50 %."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PrivateItemView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PrivateItem"
+          },
+          {
+            "type": "object",
+            "required": [
+              "schedule",
+              "booked"
+            ],
+            "properties": {
+              "booked": {
+                "type": "boolean",
+                "description": "Once a year is booked, its months and the item's purchase stay as they are."
+              },
+              "schedule": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PrivateYear"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PrivateYear": {
+        "type": "object",
+        "required": [
+          "year",
+          "depreciation",
+          "business",
+          "booked"
+        ],
+        "properties": {
+          "booked": {
+            "type": "boolean"
+          },
+          "business": {
+            "type": "integer",
+            "format": "int64",
+            "description": "EUR cents booked as Nutzungseinlage."
+          },
+          "depreciation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "EUR cents of its whole depreciation."
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "ProcessDocumentation": {
         "type": "object",
@@ -12695,6 +13093,23 @@
           "token": {
             "type": "string",
             "description": "The token the server printed when it started without users."
+          }
+        }
+      },
+      "Share": {
+        "type": "object",
+        "required": [
+          "month",
+          "percent"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "YYYY-MM, from which the percentage holds until the next share."
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
