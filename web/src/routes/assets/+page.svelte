@@ -429,7 +429,7 @@
 										{#if !item.contributed}
 											<button class="ghost" onclick={() => contribute(item)}>{t('private.contribute')}</button>
 										{/if}
-										{#if !item.booked}
+										{#if !item.booked && !item.contributed}
 											<button class="ghost" onclick={() => removePrivate(item)}>{t('app.delete')}</button>
 										{/if}
 									</span>

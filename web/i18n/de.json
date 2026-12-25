@@ -451,7 +451,7 @@
   "error.final_invoice_settled": "Diese Abschlagsrechnung ist in eine Schlussrechnung eingegangen. Stornieren Sie zuerst die Schlussrechnung; danach können Sie diese stornieren oder ihre Zahlung rückgängig machen.",
   "error.follow_up_not_allowed": "Dieses Dokument lässt sich daraus nicht erstellen.",
   "error.forbidden": "Dazu fehlt die Berechtigung.",
-  "error.has_asset": "Aus diesem Beleg stammt ein Anlagegut; zuerst dieses löschen.",
+  "error.has_asset": "Ein Anlagegut stammt daraus; zuerst dieses löschen.",
   "error.has_invoices": "Daraus sind schon Rechnungen entstanden; beenden Sie sie stattdessen.",
   "error.has_payments": "Stornieren Sie zuerst die Zahlungen.",
   "error.has_time": "Auf dieser Aufgabe ist Zeit erfasst, deshalb kann sie nicht gelöscht werden.",

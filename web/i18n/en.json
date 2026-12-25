@@ -451,7 +451,7 @@
   "error.final_invoice_settled": "This partial invoice was taken into a final invoice. Cancel the final invoice first; then you can cancel this one or undo its payment.",
   "error.follow_up_not_allowed": "This document cannot be created from it.",
   "error.forbidden": "You are not allowed to do this.",
-  "error.has_asset": "A fixed asset comes from this receipt; delete it first.",
+  "error.has_asset": "A fixed asset comes from it; delete that first.",
   "error.has_invoices": "It has produced invoices; end it instead.",
   "error.has_payments": "Reverse its payments first.",
   "error.has_time": "Time is tracked on this todo, so it cannot be deleted.",

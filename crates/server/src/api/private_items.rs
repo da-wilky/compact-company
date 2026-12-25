@@ -129,9 +129,12 @@ async fn fields(
         updated_at: before.map_or(0, |b| b.updated_at),
         shares,
     };
-    if let Some(before) = before {
-        fixed(db, before, &item).await?;
-    }
+    // a new item is checked against one without shares, so it puts nothing into a closed year
+    let base = before.cloned().unwrap_or_else(|| PrivateItem {
+        shares: Vec::new(),
+        ..item.clone()
+    });
+    fixed(db, &base, &item).await?;
     Ok(item)
 }
 
@@ -152,7 +155,8 @@ pub(super) async fn fixed(
         .filter(|y| booked.contains(y) || closed.is_some_and(|c| *y <= c))
         .collect();
     let purchase = |i: &PrivateItem| (i.acquired.clone(), i.cost, i.life_years);
-    let changed = (!booked.is_empty() && purchase(before) != purchase(after))
+    let settled = !booked.is_empty() || before.contributed.is_some();
+    let changed = (settled && purchase(before) != purchase(after))
         || fixed
             .iter()
             .any(|y| before.business(*y) != after.business(*y));
@@ -286,6 +290,9 @@ pub async fn delete_private_item(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     let item = find(&mut tx, id).await?;
+    if item.contributed.is_some() {
+        return Err(ApiError::new(ErrorCode::HasAsset));
+    }
     if postings(&mut tx, id).await? > 0 {
         return Err(ApiError::new(ErrorCode::PrivateItemBooked));
     }

@@ -313,7 +313,13 @@ async fn fields(
         if input.receipt_line_id.is_some() {
             check.fail("receipt_line_id", FieldError::InvalidFormat);
         }
-        if !acquired.is_empty() && acquired < books.start_date {
+        // dated in a closed year, its contribution could never be booked
+        let open = assets::first_open_year(db).await?.unwrap_or(i16::MIN);
+        let year: i16 = acquired
+            .get(..4)
+            .and_then(|y| y.parse().ok())
+            .unwrap_or(open);
+        if !acquired.is_empty() && (acquired < books.start_date || year < open) {
             check.fail("acquired", FieldError::InvalidFormat);
         }
     } else if input.private_item_id.is_some() {

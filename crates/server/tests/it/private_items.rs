@@ -249,6 +249,47 @@ async fn a_private_laptop_books_its_business_share_against_private_deposits() {
         "{:?}",
         files.iter().map(|(n, _)| n).collect::<Vec<_>>()
     );
+
+    let (status_code, error) = status(
+        &app,
+        &mut owner,
+        "POST",
+        "/api/private-items",
+        laptop(
+            first,
+            json!([{ "month": format!("{first}-10"), "percent": 20 }]),
+        ),
+    )
+    .await;
+    assert_eq!(
+        status_code,
+        StatusCode::CONFLICT,
+        "a closed year takes no share"
+    );
+    assert_eq!(error["code"], "private_item_booked");
+    let office = app
+        .ok(&mut owner, "GET", "/api/accounts", json!({}))
+        .await
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["number"] == "0650")
+        .unwrap()["id"]
+        .clone();
+    let (_, error) = status(
+        &app,
+        &mut owner,
+        "POST",
+        "/api/assets",
+        json!({ "name": "Drucker", "kind": "office", "method": "straight_line",
+                "life_months": 24, "account_id": office, "acquired": format!("{first}-11-01"),
+                "cost": 20_000, "contributed": true }),
+    )
+    .await;
+    assert_eq!(
+        error["fields"]["acquired"], "invalid_format",
+        "a contribution in a closed year could never be booked"
+    );
 }
 
 #[tokio::test]
@@ -322,6 +363,22 @@ async fn a_contributed_laptop_becomes_a_fixed_asset_at_its_einlagewert() {
     )
     .await;
     assert_eq!(error["fields"]["private_item_id"], "taken");
+    let path = format!("/api/private-items/{}", item["id"]);
+    let (_, error) = status(&app, &mut owner, "DELETE", &path, json!({})).await;
+    assert_eq!(error["code"], "has_asset");
+    let (_, error) = status(
+        &app,
+        &mut owner,
+        "PUT",
+        &path,
+        json!({ "name": "Laptop", "acquired": format!("{first}-03-17"), "cost": 150_000,
+                "life_years": 3, "shares": [{ "month": format!("{first}-08"), "percent": 30 }] }),
+    )
+    .await;
+    assert_eq!(
+        error["code"], "private_item_booked",
+        "the Einlagewert rests on the purchase"
+    );
 
     let listing = app.ok(&mut owner, "GET", "/api/assets", json!({})).await;
     assert_eq!(listing["due"], json!([first, last]));
