@@ -327,7 +327,49 @@ Read 2026-12-21 in the KoSIT validator configuration XRechnung 3.0.2 (2026-08-31
 - BR-CO-13: BT-109 = Σ line net amounts (BT-131) − document level allowances (BT-107) + charges (BT-108). BR-S-08: per VAT rate, the taxable amount (BT-116) = lines + charges − allowances of that rate.
 - BR-DEC-01, -02, -24, -25: allowance amounts and base amounts (BT-92, BT-93, BT-136, BT-137) have at most 2 decimals.
 
+## Anlage EÜR 2026 – Nutzungseinlagen and the renumbered lines
+
+BMF-Schreiben of 1 September 2026 with the form and its Anleitung (Version 2.5.1.1, August 2026). Read 2026-12-25 at https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf.
+
+The lines are renumbered from 2025; the Kennzahlen are not. Among them: AfA Zeilen 32–34 (Kz 136, 131, 130), each an "Übertrag aus" the Anlage AVEÜR; 44 Telekommunikation (280); 61 "Übrige unbeschränkt abziehbare Betriebsausgaben" (183); 72 "Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)" (147); 76 Summe Betriebsausgaben (199); 107 Entnahmen (122); 108 "Einlagen einschließlich Sach-, Leistungs- und Nutzungseinlagen" (123).
+
+Zeile 61:
+> Tragen Sie hier die übrigen unbeschränkt abziehbaren Betriebsausgaben ein, soweit diese nicht in den Zeilen 24 bis 60 berücksichtigt worden sind.
+
+Zeilen 107 and 108:
+> Entnahmen und Einlagen, die nicht in Geld bestehen, sind grundsätzlich mit dem Teilwert – ggf. zuzüglich Umsatzsteuer – anzusetzen (vgl. Ausführungen zu Zeile 19).
+
+The Anleitung names a Nutzungseinlage only for vehicles (Zeile 72). The AfA lines take only what the Anlage AVEÜR lists, so the share of a private Wirtschaftsgut's AfA counts in Zeile 61, its counter-entry in Zeile 108.
+
+## § 4 Abs. 1 Satz 8, Abs. 4, § 6 Abs. 1 Nr. 5, § 7 Abs. 1 Satz 5 EStG – Einlagen
+
+Read 2026-12-25 at https://www.gesetze-im-internet.de/estg/__4.html, `__6.html` and `__7.html`; quoted in fragments.
+
+- § 4 Abs. 1 Satz 8: "Einlagen sind alle Wirtschaftsgüter (Bareinzahlungen und sonstige Wirtschaftsgüter), die der Steuerpflichtige dem Betrieb im Laufe des Wirtschaftsjahres zugeführt hat".
+- § 4 Abs. 4: "Betriebsausgaben sind die Aufwendungen, die durch den Betrieb veranlasst sind."
+- § 6 Abs. 1 Nr. 5 Satz 1: "Einlagen sind mit dem Teilwert für den Zeitpunkt der Zuführung anzusetzen; sie sind jedoch höchstens mit den Anschaffungs- oder Herstellungskosten anzusetzen, wenn das zugeführte Wirtschaftsgut a) innerhalb der letzten drei Jahre vor dem Zeitpunkt der Zuführung angeschafft oder hergestellt worden ist" (b and c: shares and § 20 Abs. 2 assets).
+- § 6 Abs. 1 Nr. 5 Satz 2: "Ist die Einlage ein abnutzbares Wirtschaftsgut, so sind die Anschaffungs- oder Herstellungskosten um Absetzungen für Abnutzung zu kürzen, die auf den Zeitraum zwischen der Anschaffung oder Herstellung des Wirtschaftsguts und der Einlage entfallen."
+- § 7 Abs. 1 Satz 5 reduces the Einlagewert by AfA taken before the Einlage only for Wirtschaftsgüter used before for Überschusseinkünfte (§ 2 Abs. 1 Satz 1 Nr. 4 bis 7), such as a device also used in an employment.
+
+## R 4.2 Abs. 1, H 4.2 (1), R 7.3 Abs. 6, R 7.4 Abs. 2 and 10 EStR – Betriebsvermögen and AfA after an Einlage
+
+Read 2026-12-25 in the Amtliches Einkommensteuer-Handbuch 2025, https://esth.bundesfinanzministerium.de/esth/2025/ (`…/3-Gewinn-4-7i/Paragraf-4/r-4-2-1.html`, `h-4-2-1.html`, `Paragraf-7/r-7-3.html`, `r-7-4.html`).
+
+R 4.2 Abs. 1 Sätze 4–6:
+> Wirtschaftsgüter, die nicht Grundstücke oder Grundstücksteile sind und die zu mehr als 50 % eigenbetrieblich genutzt werden, sind in vollem Umfang notwendiges Betriebsvermögen. Werden sie zu mehr als 90 % privat genutzt, gehören sie in vollem Umfang zum notwendigen Privatvermögen. Bei einer betrieblichen Nutzung von mindestens 10 % bis zu 50 % ist eine Zuordnung dieser Wirtschaftsgüter zum gewillkürten Betriebsvermögen in vollem Umfang möglich.
+
+H 4.2 (1) Nutzungsrechte/Nutzungsvorteile:
+> Unentgeltlich erworbene Nutzungsrechte/Nutzungsvorteile sind keine selbständigen Wirtschaftsgüter (> BFH vom 26.10.1987 – GrS 2/86, BStBl II 1988 S. 348).
+
+R 7.4 Abs. 2:
+> Der auf das Jahr der Anschaffung oder Herstellung entfallende AfA-Betrag vermindert sich zeitanteilig für den Zeitraum, in dem das Wirtschaftsgut nach der Anschaffung oder Herstellung nicht zur Erzielung von Einkünften verwendet wird; […] Bei Wirtschaftsgütern, die im Laufe des Wirtschaftsjahres in das Betriebsvermögen eingelegt werden, gilt § 7 Abs. 1 Satz 4 EStG entsprechend.
+
+R 7.4 Abs. 10 Satz 1 Nr. 1 (R 7.3 Abs. 6 Satz 1 is about Entnahmen; its Satz 2 keeps the cost as basis only in the listed cases, which a business Einlage is not):
+> Hat sich die AfA-Bemessungsgrundlage für das Wirtschaftsgut geändert (> R 7.3 Abs. 6), ist die weitere AfA nach § 7 Abs. 1, 2 oder 4 Satz 2 EStG und der tatsächlichen künftigen Nutzungsdauer oder nach § 7 Abs. 4 Satz 1 EStG zu bemessen.
+
 ## Not yet checked against the primary text
+
+- Nutzungseinlage of a private Wirtschaftsgut other than a vehicle measured as its business share of the AfA over the whole useful life from purchase (BFH GrS 2/86 and later decisions, as secondary sources describe it): built on § 4 Abs. 4 and § 7 Abs. 1 EStG, Zeile 108 and R 7.4 Abs. 2 above; the decisions themselves were not read.
 
 - EN 16931 / XRechnung type codes for partial and final invoices (a standard, not law): built on 326 for a partial invoice and 380 with the paid amount (BT-113) for a final invoice, one note per deduction and its latest deduction as preceding invoice reference (BG-3; the CII schema takes only one), as secondary sources describe BR-DE-17 (allowed: 326, 380, 384, 389, 381, 875, 876, 877; 875–877 for construction). The KoSIT validator (configuration XRechnung 3.0.2, 2026-08-31) accepts them in CI; the KoSIT specification itself was not read.
 - § 170 AO, when the Festsetzungsfrist starts

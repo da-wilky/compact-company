@@ -35,6 +35,7 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 | Billing addresses | Several per customer, one default, a draft picks one; the name is always the customer's | 0029 |
 | Mail | Plain text, optionally in an owner-pasted HTML frame per language | 0030 |
 | Discounts | Per line and on the document, percentage or amount; split by VAT rate, netted into revenue | 0031 |
+| Private items | Business share of a private device's depreciation booked yearly against Privateinlagen; above 50 % it is contributed as an asset | 0032 |
 | Languages | UI and documents in German and English | – |
 | Platforms | x86_64 and arm64; NixOS module and OCI image | – |
 
@@ -62,7 +63,8 @@ Time tracking, invoicing and bookkeeping usually live in two or three tools with
 - Receipts: upload of PDFs and photos, incoming ZUGFeRD/XRechnung read automatically, others entered by hand; account and VAT per line
 - Bank: CAMT.053 and CSV import, matching suggestions against open invoices and receipts, partial payments
 - Open items and dunning
-- Fixed assets and depreciation (straight-line, low-value assets)
+- Fixed assets and depreciation (straight-line, low-value assets); contributions with a remaining life in months
+- Private items used partly for the business, booking their share of depreciation as a Nutzungseinlage
 - VAT return and EÜR figures traceable to postings; DATEV export; deadlines as ICS feed and email reminders; year-end archive with checksums
 - Audit log of every change that affects the books
 
