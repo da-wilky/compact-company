@@ -481,7 +481,13 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
             .collect::<Vec<_>>()
     };
     compact_company::mirror::copy_due(&app.app).await.unwrap();
-    assert_eq!(paths(), [format!("Private items/{first}-03-17 Laptop.pdf")]);
+    assert_eq!(
+        paths(),
+        [format!(
+            "Private items/{first}-03-17 Laptop {}.pdf",
+            item["id"]
+        )]
+    );
 
     let mut renamed = laptop(first, json!([]));
     renamed["name"] = json!("Notebook");
@@ -489,7 +495,10 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
     compact_company::mirror::copy_due(&app.app).await.unwrap();
     assert_eq!(
         paths(),
-        [format!("Private items/{first}-03-17 Notebook.pdf")]
+        [format!(
+            "Private items/{first}-03-17 Notebook {}.pdf",
+            item["id"]
+        )]
     );
 
     let response = app
@@ -597,4 +606,13 @@ async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_
     )
     .await;
     assert_eq!(code, StatusCode::GONE, "{error}");
+    let response = app
+        .multipart(
+            &mut owner,
+            "PUT",
+            &format!("{path}/file"),
+            &[("file", Some("neu.pdf"), b"%PDF-1.7 other")],
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::GONE);
 }

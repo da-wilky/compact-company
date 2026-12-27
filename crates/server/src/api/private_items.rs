@@ -363,6 +363,7 @@ pub async fn put_private_item_file(
     let hash = app.files.put(bytes).await.map_err(ApiError::internal)?;
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     let before = find(&mut tx, id).await?;
+    super::retention::kept(&mut tx, &subject(id)).await?;
     if postings(&mut tx, id).await? > 0 {
         return Err(ApiError::new(ErrorCode::PrivateItemBooked));
     }

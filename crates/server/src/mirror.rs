@@ -431,7 +431,7 @@ async fn wanted(
         }
         "private_item" => {
             let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
-                "SELECT file, file_name, file_type, acquired || ' ' || name FROM private_item
+                "SELECT file, file_name, file_type, acquired || ' ' || name || ' ' || id FROM private_item
                      WHERE id = ? AND file IS NOT NULL",
             )
             .bind(id)
