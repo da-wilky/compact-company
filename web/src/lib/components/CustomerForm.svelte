@@ -160,7 +160,7 @@
 	<fieldset class="wide">
 		<legend>{t('customers.contacts')}</legend>
 		{#each contacts as contact, i (contact)}
-			{@const field = (key: string) => error?.fields?.[`contacts.${i}.${key}`]}
+			{const field = $derived((key: string) => error?.fields?.[`contacts.${i}.${key}`])}
 			<div class="entry">
 				<div class="wide row">
 					<Field label={t('customers.salutation')}>

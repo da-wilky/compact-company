@@ -138,8 +138,8 @@
 
 	<div class="days">
 		{#each days as day (day.getTime())}
-			{@const list = onDay(day)}
-			<section class="card day" class:today={isToday(day)}>
+			{const list = $derived(onDay(day))}
+			<section class={['card day', { today: isToday(day) }]}>
 				<header>
 					<h2>{dayLabel(day)}</h2>
 					<span class="sum">{list.length ? clock(sum(list, tracked)) : ''}</span>
@@ -159,7 +159,7 @@
 								{#if !entry.billable}&nbsp;· {t('time.not_billable')}{/if}
 							</small>
 						</span>
-						<span class="duration" class:running={!entry.ended_at}>{clock(tracked(entry))}</span>
+						<span class={['duration', { running: !entry.ended_at }]}>{clock(tracked(entry))}</span>
 					</button>
 				{/each}
 			</section>

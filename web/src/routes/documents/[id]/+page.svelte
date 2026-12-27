@@ -461,7 +461,7 @@
 			</p>
 			<h1>
 				{doc.number ?? t('term.draft')}
-				{#if doc.quote_state}<small class="badge" class:accent={doc.quote_state === 'accepted'}>{t(`documents.state.${doc.quote_state}`)}</small>{/if}
+				{#if doc.quote_state}<small class={['badge', { accent: doc.quote_state === 'accepted' }]}>{t(`documents.state.${doc.quote_state}`)}</small>{/if}
 			</h1>
 			<p class="muted">
 				{doc.customer_name}{#if doc.issue_date}&nbsp;· {formatDay(doc.issue_date, { dateStyle: 'medium' })}{/if}
@@ -788,7 +788,7 @@
 				{#if doc.data.totals}
 					<dl class="totals">
 						{#if doc.data.discount}
-							{@const d = doc.data.discount}
+							{const d = $derived(doc.data.discount)}
 							<dt>{t('documents.lines_total')}</dt><dd>{formatAmount(d.base, doc.currency)}</dd>
 							<dt>{discountLabel(d)}</dt><dd>{formatAmount(String(-Number(d.amount)), doc.currency)}</dd>
 							{#if d.vat.length > 1}

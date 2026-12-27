@@ -134,13 +134,13 @@
 				</thead>
 				<tbody>
 					{#each todos as todo (todo.id)}
-						{@const due = dueLabel(todo.due_date, todo.done)}
-						<tr class:done={todo.done}>
+						{const due = $derived(dueLabel(todo.due_date, todo.done))}
+						<tr class={{ done: todo.done }}>
 							<td><a href="/todos/{todo.id}">{todo.title}</a></td>
 							<td data-label={t('term.project')}>{todo.customer_name} · {todo.project_name}</td>
 							<td data-label={t('term.status')}><span class="badge">{statusName(todo.status_id)}</span></td>
 							<td data-label={t('term.priority')}>{t(`priority.${todo.priority}`)}</td>
-							<td data-label={t('todos.due_date')} class:overdue={due?.overdue}>{due?.text ?? '–'}</td>
+							<td class={{ overdue: due?.overdue }} data-label={t('todos.due_date')}>{due?.text ?? '–'}</td>
 							<td data-label={t('todos.assignee')}>{todo.assignee_name ?? '–'}</td>
 						</tr>
 					{/each}

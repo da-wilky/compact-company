@@ -76,8 +76,8 @@
 {#if error}<p class="alert" role="alert">{t(error.message)}</p>{/if}
 
 {#if detail}
-	{@const todo = detail.todo}
-	{@const due = dueLabel(todo.due_date, todo.done)}
+	{const todo = $derived(detail.todo)}
+	{const due = $derived(dueLabel(todo.due_date, todo.done))}
 	<div class="page-head">
 		<div>
 			<p class="muted"><a href="/todos">{t('todos.title')}</a> · {todo.customer_name} · {todo.project_name}</p>
@@ -134,7 +134,7 @@
 				<dt>{t('term.priority')}</dt>
 				<dd>{t(`priority.${todo.priority}`)}</dd>
 				<dt>{t('todos.due_date')}</dt>
-				<dd class:overdue={due?.overdue}>
+				<dd class={{ overdue: due?.overdue }}>
 					{todo.due_date ? formatDay(todo.due_date, { dateStyle: 'medium' }) : '–'}
 				</dd>
 				<dt>{t('todos.assignee')}</dt>
@@ -144,7 +144,7 @@
 				<dt>{t('term.project')}</dt>
 				<dd><a href="/projects/{todo.project_id}">{todo.project_name}</a></dd>
 				{#if seesHours()}
-					{@const h = total(hours)}
+					{const h = $derived(total(hours))}
 					<dt>{t('hours.spent')}</dt>
 					<dd>{clock(h.tracked)}</dd>
 					<dt>{t('hours.paid')}</dt>

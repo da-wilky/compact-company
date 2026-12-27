@@ -8,7 +8,7 @@
 	const total = $derived(timers.list.reduce((sum, e) => sum + (timers.now - e.started_at), 0));
 </script>
 
-<section class="timers" class:large aria-label={t('time.running_timers')}>
+<section class={['timers', { large }]} aria-label={t('time.running_timers')}>
 	{#if timers.list.length}
 		<header>
 			<span>{t('time.timers_running', { count: timers.list.length })}</span>

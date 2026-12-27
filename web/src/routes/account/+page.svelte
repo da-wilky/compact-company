@@ -165,7 +165,7 @@
 	</section>
 
 	{#if session.view?.oidc}
-		{@const name = session.view.oidc}
+		{const name = $derived(session.view.oidc)}
 		<section class="card stack">
 			<h2>{name}</h2>
 			{#if oidcLinked}

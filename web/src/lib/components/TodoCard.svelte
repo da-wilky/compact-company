@@ -29,14 +29,14 @@
 	);
 </script>
 
-<article class="card-item" class:lifted data-todo={todo.id}>
+<article class={['card-item', { lifted }]} data-todo={todo.id}>
 	<a class="title" href="/todos/{todo.id}" draggable="false">{todo.title}</a>
 	<span class="meta">{todo.project_name} · {todo.customer_name}</span>
 	<div class="row">
 		{#if todo.priority !== 'normal'}
 			<span class="badge priority-{todo.priority}">{t(`priority.${todo.priority}`)}</span>
 		{/if}
-		{#if due}<span class="due" class:overdue={due.overdue}>{due.text}</span>{/if}
+		{#if due}<span class={['due', { overdue: due.overdue }]}>{due.text}</span>{/if}
 		{#if todo.comments}
 			<span class="comments" title={t('todos.comments')}><Icon name="comment" size={14} />{todo.comments}</span>
 		{/if}

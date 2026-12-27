@@ -203,7 +203,7 @@
 {/snippet}
 
 {#snippet elsterLine(line: Schemas['Figure'])}
-	{@const row = euerRow(line)}
+	{const row = $derived(euerRow(line))}
 	<section class="card elster">
 		<h3><span class="code">{row.code}</span> {row.label}</h3>
 		{#each entriesOf(line.key) as entry (entry.account_id)}
@@ -286,15 +286,15 @@
 			{#if deadlines.length}
 				<ul class="deadlines">
 					{#each deadlines as deadline (deadline.key)}
-						{@const left = daysUntil(deadline.due)}
-						<li class="card" class:past={left < 0}>
+						{const left = $derived(daysUntil(deadline.due))}
+						<li class={['card', { past: left < 0 }]}>
 							<div>
 								<strong>{deadlineTitle(deadline)}</strong>
 								<small class="muted">{day(deadline.from)} – {day(deadline.to)}</small>
 							</div>
 							<div class="due">
 								<strong>{day(deadline.due)}</strong>
-								<small class:soon={left >= 0 && left <= 7}>
+								<small class={{ soon: left >= 0 && left <= 7 }}>
 									{left < 0 ? t('tax.due_past') : left === 0 ? t('tax.due_today') : t('tax.due_in', { days: left })}
 								</small>
 							</div>
@@ -327,7 +327,7 @@
 		{:else if !books.books}
 			<p class="card empty">{t('tax.not_started')}</p>
 		{:else if tab === 'exports'}
-			{@const { from, to } = range(vatYear, period)}
+			{const { from, to } = $derived(range(vatYear, period))}
 			<section class="card stack export">
 				<h2>{t('tax.datev')}</h2>
 				<p class="muted">{t('tax.datev_hint', { from: day(from), to: day(to) })}</p>

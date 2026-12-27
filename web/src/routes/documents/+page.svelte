@@ -126,7 +126,7 @@
 						</span>
 						<span class="side">
 							{#if doc.quote_state}
-								<small class="badge" class:accent={doc.quote_state === 'accepted'}>{stateLabel(doc.quote_state)}</small>
+								<small class={['badge', { accent: doc.quote_state === 'accepted' }]}>{stateLabel(doc.quote_state)}</small>
 							{/if}
 							{#if doc.gross != null}<span class="amount">{formatAmount(doc.gross, doc.currency)}</span>{/if}
 							<small class="muted">{doc.issue_date ? formatDay(doc.issue_date, { dateStyle: 'medium' }) : ''}</small>

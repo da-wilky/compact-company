@@ -48,7 +48,7 @@
 			<p>{asking.question.text}</p>
 			{#if asking.question.input}
 				<Field label={asking.question.input.label}>
-					<input bind:this={field} bind:value inputmode={asking.question.input.inputmode ?? 'text'} class:invalid />
+					<input class={{ invalid }} bind:this={field} bind:value inputmode={asking.question.input.inputmode ?? 'text'} />
 				</Field>
 				{#if invalid}<small class="error" role="alert">{invalid}</small>{/if}
 			{/if}

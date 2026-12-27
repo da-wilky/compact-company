@@ -175,7 +175,7 @@
 			</div>
 		</nav>
 
-		<main class:with-timer={newest}>{@render children()}</main>
+		<main class={{ 'with-timer': newest }}>{@render children()}</main>
 
 		{#if newest}
 			<button class="timer-bar" onclick={() => (timerSheet = true)} aria-expanded={timerSheet}>

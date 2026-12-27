@@ -14,7 +14,7 @@
 
 <Dialog bind:open title={explaining.term ? t(`help.${explaining.term}.name`) : ''}>
 	{#if explaining.term}
-		{@const term = explaining.term}
+		{const term = $derived(explaining.term)}
 		<div class="stack">
 			<p>{t(`help.${term}.text`)}</p>
 			{#if has(`help.${term}.law`)}<small class="muted">{t('help.law', { law: t(`help.${term}.law`) })}</small>{/if}

@@ -288,7 +288,7 @@
 							<div class="head">
 								<span class="date">{day(transaction.booking_date)}</span>
 								<strong class="party">{transaction.counterparty ?? t('bank.no_counterparty')}</strong>
-								<span class="amount" class:in={transaction.amount > 0}>{eur(transaction.amount)}</span>
+								<span class={['amount', { in: transaction.amount > 0 }]}>{eur(transaction.amount)}</span>
 							</div>
 							{#if transaction.purpose}<p class="purpose">{transaction.purpose}</p>{/if}
 							{#if transaction.match_id != null}
@@ -391,7 +391,7 @@
 						<button type="button" class="ghost" onclick={() => addAccount(account.id)}>{account.name}</button>
 					{/each}
 				{/if}
-				<small class:error={rest !== 0} class="muted">{t('bank.rest', { amount: eur(rest) })}</small>
+				<small class={['muted', { error: rest !== 0 }]}>{t('bank.rest', { amount: eur(rest) })}</small>
 			</div>
 			{#if matchError}<p class="alert" role="alert">{t(matchError.fields?.parts ? 'bank.parts_must_add_up' : matchError.message)}</p>{/if}
 			<div><button class="primary" disabled={rest !== 0 || !parts.length}>{t('bank.match')}</button></div>

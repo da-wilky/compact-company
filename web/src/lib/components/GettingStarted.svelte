@@ -55,7 +55,7 @@
 		<progress max={order.length} value={done}></progress>
 		<ol>
 			{#each order as step (step)}
-				<li class:done={steps[step]}>
+				<li class={{ done: steps[step] }}>
 					<span class="mark" aria-hidden="true">{#if steps[step]}<Icon name="check" size={14} />{/if}</span>
 					{#if steps[step]}
 						<span>{t(`help.start.${step}`)}</span>

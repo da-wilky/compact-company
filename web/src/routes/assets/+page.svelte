@@ -345,7 +345,7 @@
 			{#if view.assets.length}
 				<ul class="assets">
 					{#each view.assets as asset (asset.id)}
-						<li class="card" class:disposed={asset.disposed}>
+						<li class={['card', { disposed: asset.disposed }]}>
 							<div class="head">
 								<strong>{asset.name}</strong>
 								<span class="badge">{t(`assets.kind.${asset.kind}`)}</span>

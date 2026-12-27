@@ -73,10 +73,9 @@
 </div>
 
 <div
-	class="stack"
+	class={['stack', { dragging }]}
 	role="region"
 	aria-label={t('receipts.title')}
-	class:dragging
 	ondragover={(e) => {
 		if (!owner) return;
 		e.preventDefault();
