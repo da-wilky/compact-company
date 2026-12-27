@@ -40,7 +40,7 @@
             pname = "compact-company-web";
             version = "0.2.0";
             src = ./web;
-            npmDepsHash = "sha256-AsAlfrIffiIRWO9k++Aw2OI2kXVEx1YL9pQlUv+7q58=";
+            npmDepsHash = "sha256-f+AW0qDApB69qvSs93TBHS9A0q2ckE9JrGUe9vJoCaU=";
             installPhase = "cp -r build $out";
           };
           # .cargo/config.toml links with mold
