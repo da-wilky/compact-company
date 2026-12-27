@@ -136,6 +136,7 @@ pub async fn resync(db: &SqlitePool) -> Result<u64, sqlx::Error> {
          SELECT subject, ?1, 1 FROM (
            SELECT 'document:' || id AS subject FROM document WHERE status = 'issued'
            UNION SELECT 'receipt:' || id FROM receipt WHERE file IS NOT NULL
+           UNION SELECT 'private_item:' || id FROM private_item WHERE file IS NOT NULL
            UNION SELECT 'bank_import:' || id FROM bank_import
            UNION SELECT 'year:' || year FROM closed_year
            UNION SELECT 'process:' || id FROM process_version
@@ -425,6 +426,26 @@ async fn wanted(
                         name(&parts.join(" "))
                     ),
                     &r.file,
+                );
+            }
+        }
+        "private_item" => {
+            let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
+                "SELECT file, file_name, file_type, acquired || ' ' || name FROM private_item
+                     WHERE id = ? AND file IS NOT NULL",
+            )
+            .bind(id)
+            .fetch_optional(&mut *db)
+            .await?;
+            if let Some((file, file_name, file_type, label)) = row {
+                let ext = extension(file_name.as_deref(), file_type.as_deref());
+                add(
+                    format!(
+                        "{}/{}{ext}",
+                        language.pick("Private Wirtschaftsgüter", "Private items"),
+                        name(&label)
+                    ),
+                    &file,
                 );
             }
         }

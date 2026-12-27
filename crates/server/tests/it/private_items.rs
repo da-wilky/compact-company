@@ -447,3 +447,55 @@ async fn a_contributed_laptop_becomes_a_fixed_asset_at_its_einlagewert() {
     assert_eq!(register["groups"]["office"]["additions"], 80_000);
     assert_eq!(register["groups"]["office"]["end"], 56_000);
 }
+
+#[tokio::test]
+async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_item() {
+    let (url, dav) = common::webdav().await;
+    let app = start(common::mirror_config(&url)).await;
+    let first = this_year();
+    let mut owner = books(&app, first).await;
+    let item = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/private-items",
+            laptop(first, json!([])),
+        )
+        .await;
+    let path = format!("/api/private-items/{}", item["id"]);
+    let response = app
+        .multipart(
+            &mut owner,
+            "PUT",
+            &format!("{path}/file"),
+            &[("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice")],
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let paths = || {
+        dav.files
+            .lock()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    compact_company::mirror::copy_due(&app.app).await.unwrap();
+    assert_eq!(paths(), [format!("Private items/{first}-03-17 Laptop.pdf")]);
+
+    let mut renamed = laptop(first, json!([]));
+    renamed["name"] = json!("Notebook");
+    app.ok(&mut owner, "PUT", &path, renamed).await;
+    compact_company::mirror::copy_due(&app.app).await.unwrap();
+    assert_eq!(
+        paths(),
+        [format!("Private items/{first}-03-17 Notebook.pdf")]
+    );
+
+    let response = app
+        .as_browser(&mut owner, "DELETE", &path, json!(null))
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    compact_company::mirror::copy_due(&app.app).await.unwrap();
+    assert!(paths().is_empty(), "{:?}", paths());
+}

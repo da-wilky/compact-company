@@ -268,6 +268,7 @@ pub async fn put_private_item(
         )
         .await?;
     }
+    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
     let view = view(&mut tx, after).await?;
     tx.commit().await?;
     Ok(Json(view))
@@ -309,6 +310,7 @@ pub async fn delete_private_item(
         None,
     )
     .await?;
+    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -381,6 +383,7 @@ pub async fn put_private_item_file(
         Some(serde_json::json!({ "file": hash.to_string(), "file_name": name })),
     )
     .await?;
+    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
     let item = find(&mut tx, id).await?;
     let view = view(&mut tx, item).await?;
     tx.commit().await?;
