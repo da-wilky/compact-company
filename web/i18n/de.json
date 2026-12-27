@@ -870,6 +870,7 @@
   "retention.intro": "Buchungsbelege werden 8 Jahre aufbewahrt, Handelsbriefe 6, Bücher und Jahresarchive 10, jeweils ab Ende ihres Jahres (§ 147 AO, § 14b UStG). Gelöscht wird nur aus abgeschlossenen Jahren und nur nach Ihrer Bestätigung.",
   "retention.kind.bank_statement": "Kontoauszug",
   "retention.kind.receipt": "Beleg",
+  "retention.kind.private_item": "Rechnung privates Wirtschaftsgut",
   "retention.names": "Diese Namen werden endgültig entfernt:",
   "retention.no_names": "Kein Kunde, Lieferant oder Benutzer verliert seinen Namen.",
   "retention.nothing": "Keine Dokumente mit Dateien in diesem Jahr.",

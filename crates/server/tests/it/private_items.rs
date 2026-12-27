@@ -499,3 +499,102 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
     compact_company::mirror::copy_due(&app.app).await.unwrap();
     assert!(paths().is_empty(), "{:?}", paths());
 }
+
+#[tokio::test]
+async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_expires() {
+    let app = start(Config::default()).await;
+    let now = this_year();
+    let first = now - 13;
+    let mut owner = books(&app, first).await;
+    let item = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/private-items",
+            laptop(
+                first,
+                json!([{ "month": format!("{first}-08"), "percent": 30 }]),
+            ),
+        )
+        .await;
+    let path = format!("/api/private-items/{}", item["id"]);
+    let response = app
+        .multipart(
+            &mut owner,
+            "PUT",
+            &format!("{path}/file"),
+            &[("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice")],
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    for year in first..now {
+        if year <= first + 3 {
+            app.ok(
+                &mut owner,
+                "POST",
+                "/api/assets/depreciation",
+                json!({ "year": year }),
+            )
+            .await;
+        }
+        app.ok(
+            &mut owner,
+            "POST",
+            &format!("/api/years/{year}/close"),
+            json!({}),
+        )
+        .await;
+    }
+
+    let retention = app.ok(&mut owner, "GET", "/api/retention", json!({})).await;
+    let subject = format!("private_item:{}", item["id"]);
+    let listed: Vec<i64> = retention
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|y| {
+            y["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["subject"] == subject)
+        })
+        .map(|y| y["year"].as_i64().unwrap())
+        .collect();
+    assert_eq!(listed, [i64::from(first + 3)]);
+    let year = retention
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|y| y["year"] == first + 3)
+        .unwrap();
+    let listed = year["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["subject"] == subject)
+        .unwrap();
+    assert_eq!(listed["kind"], "private_item");
+    assert_eq!(listed["label"], "Laptop");
+    assert_eq!(listed["deletable_from"], format!("{}-01-01", first + 12));
+
+    app.ok(
+        &mut owner,
+        "POST",
+        &format!("/api/retention/{}/delete", first + 3),
+        json!({ "no_open_assessment": true }),
+    )
+    .await;
+    let view =
+        app.ok(&mut owner, "GET", "/api/assets", json!({})).await["private_items"][0].clone();
+    assert!(view["file_deleted_at"].is_i64(), "{view}");
+    let (code, error) = status(
+        &app,
+        &mut owner,
+        "GET",
+        &format!("{path}/file"),
+        json!(null),
+    )
+    .await;
+    assert_eq!(code, StatusCode::GONE, "{error}");
+}

@@ -38,6 +38,8 @@ pub struct PrivateItemView {
     schedule: Vec<PrivateYear>,
     /// Once a year is booked, its months and the item's purchase stay as they are.
     booked: bool,
+    /// When its invoice was deleted after the retention period; the item stays.
+    file_deleted_at: Option<i64>,
 }
 
 pub(super) async fn view(
@@ -57,6 +59,7 @@ pub(super) async fn view(
     Ok(PrivateItemView {
         schedule,
         booked: !booked.is_empty(),
+        file_deleted_at: super::retention::deleted_at(db, &subject(item.id)).await?,
         item,
     })
 }
@@ -399,7 +402,10 @@ pub async fn private_item_file(
     _: Auth<OwnerOrAccountant>,
     Path(id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let item = find(&mut *app.db.acquire().await?, id).await?;
+    let mut db = app.db.acquire().await?;
+    let item = find(&mut db, id).await?;
+    super::retention::kept(&mut db, &subject(id)).await?;
+    drop(db);
     let (Some(hash), Some(kind)) = (item.file, item.file_type) else {
         return Err(ApiError::new(ErrorCode::NotFound));
     };

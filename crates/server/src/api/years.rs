@@ -350,8 +350,10 @@ async fn archive_files(
     }
     let invoices: Vec<(i64, String, Option<String>)> = sqlx::query_as(
         "SELECT i.id, i.file, i.file_name FROM private_item i WHERE i.file IS NOT NULL
-         AND EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
-                     AND p.date >= ? AND p.date <= ?) ORDER BY i.id",
+         AND (EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
+                      AND p.date >= ?1 AND p.date <= ?2)
+              OR EXISTS (SELECT 1 FROM asset a WHERE a.private_item_id = i.id
+                         AND a.acquired >= ?1 AND a.acquired <= ?2)) ORDER BY i.id",
     )
     .bind(&from)
     .bind(&to)

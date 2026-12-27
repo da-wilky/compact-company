@@ -870,6 +870,7 @@
   "retention.intro": "Booking documents are kept 8 years, business letters 6, books and year-end archives 10, each from the end of their year (§ 147 AO, § 14b UStG). Files go only from closed years and only when you confirm.",
   "retention.kind.bank_statement": "Bank statement",
   "retention.kind.receipt": "Receipt",
+  "retention.kind.private_item": "Invoice of a private item",
   "retention.names": "These names are removed for good:",
   "retention.no_names": "No customer, supplier or user loses their name.",
   "retention.nothing": "No documents with files in this year.",

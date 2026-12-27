@@ -11545,6 +11545,14 @@
                 "type": "boolean",
                 "description": "Once a year is booked, its months and the item's purchase stay as they are."
               },
+              "file_deleted_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When its invoice was deleted after the retention period; the item stays."
+              },
               "schedule": {
                 "type": "array",
                 "items": {
@@ -12834,7 +12842,7 @@
           },
           "label": {
             "type": "string",
-            "description": "The document number, the receipt's supplier and number, or the bank account."
+            "description": "The document number, the receipt's supplier and number, the private item, or the bank\naccount."
           },
           "subject": {
             "type": "string",
@@ -12853,6 +12861,7 @@
           "acceptance_report",
           "dunning",
           "receipt",
+          "private_item",
           "bank_statement"
         ]
       },

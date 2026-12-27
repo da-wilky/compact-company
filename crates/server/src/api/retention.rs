@@ -67,6 +67,8 @@ pub enum ItemKind {
     AcceptanceReport,
     Dunning,
     Receipt,
+    /// The invoice of a private item.
+    PrivateItem,
     BankStatement,
 }
 
@@ -103,7 +105,8 @@ pub struct Item {
     /// Such as `document:12`, `receipt:3` or `bank_import:2`.
     pub(super) subject: String,
     kind: ItemKind,
-    /// The document number, the receipt's supplier and number, or the bank account.
+    /// The document number, the receipt's supplier and number, the private item, or the bank
+    /// account.
     label: String,
     date: String,
     class: Class,
@@ -165,6 +168,16 @@ struct ReceiptRow {
     day: String,
     supplier: Option<String>,
     number: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct PrivateItemRow {
+    id: i64,
+    file: String,
+    name: String,
+    acquired: String,
+    asset: Option<String>,
+    disposed: Option<String>,
 }
 
 pub(super) async fn deleted_at(
@@ -304,6 +317,42 @@ pub(super) async fn items(
             deletable_from: Class::BookingDocument.deletable_from(year).to_string(),
             held,
             hashes: vec![file],
+        });
+    }
+
+    // kept until the period of the last year it documents ends
+    let invoices: Vec<PrivateItemRow> = sqlx::query_as(
+        "SELECT i.id, i.file, i.name, i.acquired, a.name AS asset, a.disposed,
+         max(coalesce((SELECT max(p.date) FROM posting p WHERE p.private_item_id = i.id), ''),
+             coalesce(a.acquired, '')) AS last
+         FROM private_item i LEFT JOIN asset a ON a.private_item_id = i.id
+         WHERE i.file IS NOT NULL AND last >= ? AND last <= ? ORDER BY i.acquired, i.id",
+    )
+    .bind(&from)
+    .bind(&to)
+    .fetch_all(&mut *db)
+    .await?;
+    for i in invoices {
+        let subject = format!("private_item:{}", i.id);
+        let held = i
+            .asset
+            .filter(|_| {
+                i.disposed
+                    .as_deref()
+                    .and_then(|d| d.parse::<Date>().ok())
+                    .is_none_or(|d| Class::BookingDocument.deletable_from(d.year()) > today)
+            })
+            .map(Hold::Asset);
+        items.push(Item {
+            deleted_at: deleted_at(db, &subject).await?,
+            subject,
+            kind: ItemKind::PrivateItem,
+            label: i.name,
+            date: i.acquired,
+            class: Class::BookingDocument,
+            deletable_from: Class::BookingDocument.deletable_from(year).to_string(),
+            held,
+            hashes: vec![i.file],
         });
     }
 
