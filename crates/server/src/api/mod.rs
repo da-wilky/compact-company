@@ -27,6 +27,7 @@ pub mod oidc;
 pub mod open_items;
 pub mod overview;
 pub mod passkeys;
+pub mod private_items;
 pub mod process;
 pub mod projects;
 pub mod receipts;
@@ -168,6 +169,15 @@ pub fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(assets::book_depreciation))
         .routes(routes!(assets::dispose_asset))
         .routes(routes!(assets::get_register))
+        .routes(routes!(private_items::create_private_item))
+        .routes(routes!(
+            private_items::put_private_item,
+            private_items::delete_private_item
+        ))
+        .routes(routes!(
+            private_items::put_private_item_file,
+            private_items::private_item_file
+        ))
         .routes(routes!(
             suppliers::list_suppliers,
             suppliers::create_supplier

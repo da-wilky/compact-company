@@ -15,6 +15,7 @@ export const terms = [
 	'asset',
 	'depreciation',
 	'gwg',
+	'private_item',
 	'withdrawal',
 	'restricted',
 	'partial_invoice',

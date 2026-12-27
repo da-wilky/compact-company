@@ -52,8 +52,12 @@ pub struct Asset {
     /// EUR cents without VAT, which the low-value limit is tested on.
     pub net: i64,
     pub method: Method,
-    /// Whole years, for straight-line depreciation.
-    pub life_years: Option<i16>,
+    /// Months, for straight-line depreciation; for a contribution its remaining life.
+    pub life_months: Option<i16>,
+    /// Contributed after the books started at its Einlagewert, booked against Privateinlagen.
+    pub contributed: bool,
+    /// The private item it was until it was contributed.
+    pub private_item_id: Option<i64>,
     /// ISO date it left the business.
     pub disposed: Option<String>,
     pub created_at: i64,
@@ -79,7 +83,7 @@ impl Asset {
         if year < acquired.year() {
             return 0;
         }
-        let Some(life) = self.life_years else {
+        let Some(life) = self.life_months else {
             return self.cost;
         };
         let (last_year, last_month) = match self.disposed() {
@@ -90,7 +94,7 @@ impl Asset {
         let months = i64::from(last_year - acquired.year()) * 12
             + i64::from(last_month - acquired.month())
             + 1;
-        let whole = i64::from(life) * 12;
+        let whole = i64::from(life);
         round(Decimal::from(self.cost) * Decimal::from(months.min(whole)) / Decimal::from(whole))
     }
 
@@ -119,11 +123,11 @@ impl Asset {
     /// The years with something to book, first to last.
     pub fn years(&self) -> Vec<i16> {
         let first = self.acquired().year();
-        let last = match (self.disposed(), self.life_years) {
+        let last = match (self.disposed(), self.life_months) {
             (Some(d), _) => d.year(),
             (None, None) => first,
             (None, Some(life)) => {
-                let end = i16::from(self.acquired().month()) - 1 + life * 12 - 1;
+                let end = i16::from(self.acquired().month()) - 1 + life - 1;
                 first + end / 12
             }
         };
@@ -197,7 +201,8 @@ pub async fn due(
         .collect())
 }
 
-/// Books an asset's depreciation of `year` on 31.12., or on the day it left the business, and
+/// Books, in the year a contributed asset came in, its contribution on that day; then its
+/// depreciation of `year` on 31.12., or on the day it left the business, and
 /// then the book value written off by its disposal.
 pub async fn book(
     tx: &mut SqliteConnection,
@@ -213,6 +218,30 @@ pub async fn book(
         Some(d) if asset.disposed().is_some_and(|d| d.year() == year) => d.clone(),
         _ => format!("{year}-12-31"),
     };
+    if asset.contributed && asset.acquired().year() == year {
+        let deposits = role(tx, "private_deposits").await?;
+        books::book(
+            tx,
+            user_id,
+            NewPosting {
+                date: asset.acquired.clone(),
+                description: format!("Einlage {}", asset.name),
+                lines: vec![
+                    Line {
+                        account_id: asset.account_id,
+                        amount: asset.cost,
+                    },
+                    Line {
+                        account_id: deposits,
+                        amount: -asset.cost,
+                    },
+                ],
+                source,
+            },
+            None,
+        )
+        .await?;
+    }
     let depreciation = asset.depreciation(year);
     if depreciation != 0 {
         let description = match asset.method {
@@ -347,7 +376,9 @@ mod tests {
             } else {
                 Method::LowValue
             },
-            life_years: life,
+            life_months: life.map(|y| y * 12),
+            contributed: false,
+            private_item_id: None,
             disposed: disposed.map(str::to_owned),
             created_at: 0,
             updated_at: 0,
@@ -396,5 +427,15 @@ mod tests {
         assert_eq!(office.depreciation, 15_000);
         assert_eq!(office.disposals, 120_000);
         assert_eq!(office.end, 0);
+    }
+
+    #[test]
+    fn a_remaining_life_in_months_spreads_the_einlagewert() {
+        let mut laptop = asset("2027-04-01", 60_000, None, None);
+        laptop.method = Method::StraightLine;
+        laptop.life_months = Some(20);
+        assert_eq!(laptop.years(), vec![2027, 2028]);
+        assert_eq!(laptop.depreciation(2027), 27_000);
+        assert_eq!(laptop.depreciation(2028), 33_000);
     }
 }

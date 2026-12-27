@@ -37,6 +37,7 @@ pub mod mail;
 pub mod mirror;
 pub mod money;
 pub mod oidc;
+pub mod private_items;
 pub mod process;
 pub mod rates;
 pub mod render;

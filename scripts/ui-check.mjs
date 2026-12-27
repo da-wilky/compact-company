@@ -487,10 +487,20 @@ try {
 		name: 'Laptop ThinkPad X1',
 		kind: 'office',
 		method: 'straight_line',
-		life_years: 3,
+		life_months: 36,
 		account_id: account('0420'),
 		acquired: '2024-11-15',
 		cost: 180000
+	});
+	await api('POST', '/api/private-items', {
+		name: 'Laptop privat',
+		acquired: '2026-03-17',
+		cost: 144000,
+		life_years: 3,
+		shares: [
+			{ month: '2026-08', percent: 30 },
+			{ month: '2027-04', percent: 45 }
+		]
 	});
 	await api('POST', '/api/assets', {
 		name: 'Monitor 27"',
@@ -619,11 +629,22 @@ try {
 	await screen('assets', `${origin}/assets`);
 	await screen('assets-register', `${origin}/assets`, async () => {
 		await until('the assets', () => evaluate("!!document.querySelector('[role=radiogroup]')"));
-		await click('[role=radiogroup] [role=radio]:nth-child(2)');
+		await click('[role=radiogroup] [role=radio]:nth-child(3)');
 		await choose('select.year', '2026');
 		await until('the register', () => evaluate("!!document.querySelector('.table-wrap')"));
 	});
 	await screen('assets-new', `${origin}/assets`, () => click('.page-head button.primary'));
+	await screen('assets-private', `${origin}/assets?private`, () =>
+		until('the private items', () => evaluate("!!document.querySelector('.assets .schedule')"))
+	);
+	await screen('assets-private-edit', `${origin}/assets?private`, async () => {
+		await until('the private items', () => evaluate("!!document.querySelector('.assets .head button')"));
+		await click('.assets .head button');
+	});
+	await screen('assets-contribute', `${origin}/assets?private`, async () => {
+		await until('the private items', () => evaluate("!!document.querySelector('.assets .head button')"));
+		await click('.assets .head button:nth-child(2)');
+	});
 	await screen('todos-board', `${origin}/todos`, () => evaluate("localStorage.setItem('todos.view', 'board')"));
 	await screen('todos-list', `${origin}/todos`, async () => {
 		await click('[role=radiogroup] [role=radio]');

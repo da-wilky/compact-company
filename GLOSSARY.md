@@ -314,7 +314,29 @@ A fixed asset cheap enough to be written off in full in the year it is bought.
 _Avoid_: GWG
 
 **Useful life** (de: Nutzungsdauer):
-The whole years over which a fixed asset's cost is depreciated in equal parts.
+The months over which a fixed asset's cost is depreciated in equal parts, entered in whole years for a purchase.
+
+**Remaining life** (de: Restnutzungsdauer):
+The months a contributed asset is still expected to be used, over which its Einlagewert is depreciated.
+
+**Contribution** (de: Einlage):
+Something the owner brings into the business from private property, such as a device; a fixed asset contributed is carried at its Einlagewert.
+_Avoid_: Deposit (that is money, Privateinlage)
+
+**Einlagewert** (de: Einlagewert):
+What a contributed asset is carried at: its Teilwert on the day, but within three years of its purchase at most its cost less the depreciation since.
+_Avoid_: Value, Teilwert (alone)
+
+**Private item** (de: privates Wirtschaftsgut):
+Something the owner bought privately and uses partly for the business, at most half; it stays private, and only its business share of depreciation is booked.
+_Avoid_: Private asset, fixed asset
+
+**Business share** (de: betrieblicher Nutzungsanteil):
+The percentage a private item is used for the business, from a month on; 0 % before the first.
+
+**Nutzungseinlage** (de: Nutzungseinlage):
+The business share of a private item's depreciation in one year, booked as an expense against Privateinlagen.
+_Avoid_: Depreciation (that is a fixed asset's)
 
 **Book value** (de: Buchwert):
 What remains of a fixed asset's cost after the depreciation booked so far.

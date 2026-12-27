@@ -11,6 +11,7 @@ use super::{
     documents::{business, rule_error, today},
     error::{ApiError, ErrorCode, FieldError, Json, Path, Query},
     input::{Check, field_error},
+    private_items::PrivateItemView,
 };
 use crate::{
     App,
@@ -18,6 +19,7 @@ use crate::{
     audit,
     auth::{Auth, OwnerOnly, OwnerOrAccountant, now},
     books,
+    private_items::{self, PrivateItem},
     rules::round,
     settings::Business,
 };
@@ -63,7 +65,9 @@ pub struct AssetCandidate {
 pub struct Assets {
     assets: Vec<AssetView>,
     candidates: Vec<AssetCandidate>,
-    /// Finished years with depreciation still to book.
+    /// Private items used partly for the business, booked with the depreciation.
+    private_items: Vec<PrivateItemView>,
+    /// Finished years with depreciation or a Nutzungseinlage still to book.
     due: Vec<i16>,
 }
 
@@ -168,6 +172,7 @@ async fn due_years(
     db: &mut SqliteConnection,
     business: &Business,
     all: &[Asset],
+    private: &[PrivateItem],
 ) -> Result<Vec<i16>, ApiError> {
     let Some(from) = assets::first_open_year(db).await? else {
         return Ok(Vec::new());
@@ -177,19 +182,28 @@ async fn due_years(
     for asset in all {
         years.extend(assets::due(db, asset, from, through).await?);
     }
+    for item in private {
+        years.extend(private_items::due(db, item, from, through).await?);
+    }
     Ok(years.into_iter().collect())
 }
 
 async fn listing(db: &mut SqliteConnection, business: &Business) -> Result<Assets, ApiError> {
     let all = assets::all(db).await?;
-    let due = due_years(db, business, &all).await?;
+    let private = private_items::all(db).await?;
+    let due = due_years(db, business, &all, &private).await?;
     let mut views = Vec::new();
     for asset in all {
         views.push(view(db, asset).await?);
     }
+    let mut private_views = Vec::new();
+    for item in private {
+        private_views.push(super::private_items::view(db, item).await?);
+    }
     Ok(Assets {
         assets: views,
         candidates: candidates(db, business, None, None).await?,
+        private_items: private_views,
         due,
     })
 }
@@ -213,16 +227,23 @@ pub struct AssetInput {
     name: Option<String>,
     kind: AssetKind,
     method: Method,
-    /// Whole years, for straight-line depreciation.
-    life_years: Option<i16>,
+    /// Months, for straight-line depreciation; for a contribution the remaining life.
+    life_months: Option<i16>,
     /// A booked receipt's line on a fixed-asset account; its account and amount are taken.
     receipt_line_id: Option<i64>,
     /// The fixed-asset account, without a receipt line.
     account_id: Option<i64>,
-    /// ISO date; the receipt's date when unset.
+    /// ISO date; the receipt's date when unset; for a contribution the day it was contributed.
     acquired: Option<String>,
-    /// EUR cents, without a receipt line; the low-value limit is tested on it too.
+    /// EUR cents, without a receipt line; for a contribution its Einlagewert; the low-value limit
+    /// is tested on it too.
     cost: Option<i64>,
+    /// Contributed after the books started, booked against Privateinlagen.
+    #[serde(default)]
+    contributed: bool,
+    /// The private item contributed; within three years of its purchase the Einlagewert is at
+    /// most its cost less the depreciation since.
+    private_item_id: Option<i64>,
 }
 
 /// An asset's fields as the input sets them.
@@ -231,7 +252,9 @@ struct Fields {
     name: String,
     kind: AssetKind,
     method: Method,
-    life_years: Option<i16>,
+    life_months: Option<i16>,
+    contributed: bool,
+    private_item_id: Option<i64>,
     receipt_line_id: Option<i64>,
     account_id: i64,
     acquired: String,
@@ -283,20 +306,40 @@ async fn fields(
         }
     };
     // bought within the books, its purchase is booked from a receipt line; by hand only what
-    // predates the books, and assets entered before this rule keep their date
+    // predates the books or is contributed, and assets entered before this rule keep their date
     let kept = before.is_some_and(|b| b.receipt_line_id.is_none() && b.acquired == acquired);
-    if input.receipt_line_id.is_none() && !acquired.is_empty() && !kept {
-        let books = started(db).await?;
-        if acquired >= books.start_date {
-            check.fail("acquired", FieldError::AfterBooksStart);
+    let books = started(db).await?;
+    if input.contributed {
+        if input.receipt_line_id.is_some() {
+            check.fail("receipt_line_id", FieldError::InvalidFormat);
         }
+        // dated in a closed year, its contribution could never be booked
+        let open = assets::first_open_year(db).await?.unwrap_or(i16::MIN);
+        let year: i16 = acquired
+            .get(..4)
+            .and_then(|y| y.parse().ok())
+            .unwrap_or(open);
+        if !acquired.is_empty() && (acquired < books.start_date || year < open) {
+            check.fail("acquired", FieldError::InvalidFormat);
+        }
+    } else if input.private_item_id.is_some() {
+        check.fail("private_item_id", FieldError::InvalidFormat);
+    } else if input.receipt_line_id.is_none()
+        && !acquired.is_empty()
+        && !kept
+        && acquired >= books.start_date
+    {
+        check.fail("acquired", FieldError::AfterBooksStart);
     }
-    let life_years = match input.method {
+    if let Some(id) = input.private_item_id.filter(|_| !acquired.is_empty()) {
+        contributes(db, id, &acquired, cost, except, &mut check).await?;
+    }
+    let life_months = match input.method {
         Method::StraightLine => {
-            if !input.life_years.is_some_and(|y| (1..=50).contains(&y)) {
-                check.fail("life_years", FieldError::InvalidFormat);
+            if !input.life_months.is_some_and(|m| (1..=600).contains(&m)) {
+                check.fail("life_months", FieldError::InvalidFormat);
             }
-            input.life_years
+            input.life_months
         }
         Method::LowValue => {
             if net > LOW_VALUE_LIMIT {
@@ -310,13 +353,58 @@ async fn fields(
         name,
         kind: input.kind,
         method: input.method,
-        life_years,
+        life_months,
+        contributed: input.contributed,
+        private_item_id: input.private_item_id,
         receipt_line_id: input.receipt_line_id,
         account_id,
         acquired,
         cost,
         net,
     })
+}
+
+/// Checks that private item `id` may be contributed on `date` at `value`, by asset `except` if
+/// that is being changed: once, after its purchase, within three years of it at most at its cost
+/// less the depreciation since, and without changing a booked or closed year of the item.
+async fn contributes(
+    db: &mut SqliteConnection,
+    id: i64,
+    date: &str,
+    value: i64,
+    except: Option<i64>,
+    check: &mut Check,
+) -> Result<(), ApiError> {
+    let Some(item) = private_items::find(db, id).await? else {
+        check.fail("private_item_id", FieldError::InvalidFormat);
+        return Ok(());
+    };
+    let taken: bool = sqlx::query_scalar(
+        "SELECT count(*) > 0 FROM asset WHERE private_item_id = ? AND id IS NOT ?",
+    )
+    .bind(id)
+    .bind(except)
+    .fetch_one(&mut *db)
+    .await?;
+    if taken {
+        check.fail("private_item_id", FieldError::Taken);
+    }
+    if date < item.acquired.as_str() {
+        check.fail("acquired", FieldError::InvalidFormat);
+        return Ok(());
+    }
+    let bought: jiff::civil::Date = item.acquired.parse().map_err(ApiError::internal)?;
+    let three_years = bought
+        .checked_add(jiff::Span::new().years(3))
+        .map_err(ApiError::internal)?;
+    if date < three_years.to_string().as_str() && value > item.contribution(date).0 {
+        check.fail("cost", FieldError::InvalidFormat);
+    }
+    let after = PrivateItem {
+        contributed: Some(date.to_owned()),
+        ..item.clone()
+    };
+    super::private_items::fixed(db, &item, &after).await
 }
 
 /// Registers a fixed asset, from a receipt line or by hand.
@@ -334,7 +422,8 @@ pub async fn create_asset(
     let at = now();
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO asset (name, kind, account_id, receipt_line_id, acquired, cost, net, method,
-         life_years, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+         life_months, contributed, private_item_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(&f.name)
     .bind(f.kind)
@@ -344,7 +433,9 @@ pub async fn create_asset(
     .bind(f.cost)
     .bind(f.net)
     .bind(f.method)
-    .bind(f.life_years)
+    .bind(f.life_months)
+    .bind(f.contributed)
+    .bind(f.private_item_id)
     .bind(at)
     .bind(at)
     .fetch_one(&mut *tx)
@@ -384,7 +475,9 @@ pub async fn put_asset(
             name: f.name.clone(),
             kind: before.kind,
             method: before.method,
-            life_years: before.life_years,
+            life_months: before.life_months,
+            contributed: before.contributed,
+            private_item_id: before.private_item_id,
             receipt_line_id: before.receipt_line_id,
             account_id: before.account_id,
             acquired: before.acquired.clone(),
@@ -397,7 +490,8 @@ pub async fn put_asset(
     }
     sqlx::query(
         "UPDATE asset SET name = ?, kind = ?, account_id = ?, receipt_line_id = ?, acquired = ?,
-         cost = ?, net = ?, method = ?, life_years = ?, updated_at = ? WHERE id = ?",
+         cost = ?, net = ?, method = ?, life_months = ?, contributed = ?, private_item_id = ?,
+         updated_at = ? WHERE id = ?",
     )
     .bind(&f.name)
     .bind(f.kind)
@@ -407,7 +501,9 @@ pub async fn put_asset(
     .bind(f.cost)
     .bind(f.net)
     .bind(f.method)
-    .bind(f.life_years)
+    .bind(f.life_months)
+    .bind(f.contributed)
+    .bind(f.private_item_id)
     .bind(now())
     .bind(id)
     .execute(&mut *tx)
@@ -492,6 +588,13 @@ pub async fn book_depreciation(
     for asset in assets::all(&mut tx).await? {
         for year in assets::due(&mut tx, &asset, from, input.year).await? {
             assets::book(&mut tx, auth.user.id, &asset, year)
+                .await
+                .map_err(rule_error)?;
+        }
+    }
+    for item in private_items::all(&mut tx).await? {
+        for year in private_items::due(&mut tx, &item, from, input.year).await? {
+            private_items::book(&mut tx, auth.user.id, &item, year)
                 .await
                 .map_err(rule_error)?;
         }
