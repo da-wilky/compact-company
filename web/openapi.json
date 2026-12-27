@@ -9773,7 +9773,9 @@
           "profit",
           "entries",
           "withdrawals",
-          "deposits"
+          "deposits",
+          "form",
+          "zeilen"
         ],
         "properties": {
           "deposits": {
@@ -9790,6 +9792,11 @@
           "expenses": {
             "type": "integer",
             "format": "int64"
+          },
+          "form": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The year of the form whose Zeilen `zeilen` gives."
           },
           "income": {
             "type": "integer",
@@ -9810,7 +9817,17 @@
           "withdrawals": {
             "type": "integer",
             "format": "int64",
-            "description": "Entnahmen (Zeile 106) and Einlagen (Zeile 107), EUR cents."
+            "description": "Entnahmen (key 106) and Einlagen (key 107), EUR cents."
+          },
+          "zeilen": {
+            "type": "object",
+            "description": "The Zeile of each line key, the sums (23, 75), Entnahmen and Einlagen included.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -9847,7 +9864,7 @@
       },
       "EuerLine": {
         "type": "string",
-        "description": "A line of the Anlage EÜR (form 2025), by its Zeile.",
+        "description": "A line of the Anlage EÜR, keyed by its Zeile in the form 2025; `zeilen` gives those of later\nforms.",
         "enum": [
           "12",
           "15",
@@ -11545,6 +11562,14 @@
                 "type": "boolean",
                 "description": "Once a year is booked, its months and the item's purchase stay as they are."
               },
+              "file_deleted_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When its invoice was deleted after the retention period; the item stays."
+              },
               "schedule": {
                 "type": "array",
                 "items": {
@@ -12834,7 +12859,7 @@
           },
           "label": {
             "type": "string",
-            "description": "The document number, the receipt's supplier and number, or the bank account."
+            "description": "The document number, the receipt's supplier and number, the private item, or the bank\naccount."
           },
           "subject": {
             "type": "string",
@@ -12853,6 +12878,7 @@
           "acceptance_report",
           "dunning",
           "receipt",
+          "private_item",
           "bank_statement"
         ]
       },

@@ -6,7 +6,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
-	import { formatDay, today } from '#lib/dates.ts';
+	import { formatDay, isoDay, today } from '#lib/dates.ts';
 	import { confirm } from '#lib/confirm.svelte.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { formatMoney, parseMoney } from '#lib/money.ts';
@@ -450,7 +450,11 @@
 								{#if item.file_name}
 									<div>
 										<dt>{t('private.invoice')}</dt>
-										<dd><a href="/api/private-items/{item.id}/file" target="_blank" rel="noopener">{item.file_name}</a></dd>
+										{#if item.file_deleted_at}
+											<dd class="muted">{t('retention.file_deleted', { date: formatDay(isoDay(new Date(item.file_deleted_at * 1000)), { dateStyle: 'medium' }) })}</dd>
+										{:else}
+											<dd><a href="/api/private-items/{item.id}/file" target="_blank" rel="noopener">{item.file_name}</a></dd>
+										{/if}
 									</div>
 								{/if}
 							</dl>

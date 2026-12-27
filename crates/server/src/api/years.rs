@@ -278,12 +278,17 @@ async fn archive_files(
     .await?;
     let mut chart_csv =
         String::from("Konto;Name;Art;EÜR-Zeile;Saldo zum Jahresende (Soll positiv)\n");
+    let zeilen = crate::tax::zeilen(year);
     for (number, name, kind, line, balance) in accounts {
+        let zeile = line.map(|line| {
+            let suffix = if line.ends_with("_nd") { "_nd" } else { "" };
+            format!("{}{suffix}", zeilen.get(&line).unwrap_or(&line))
+        });
         writeln!(
             chart_csv,
             "{number};{};{kind};{};{}",
             csv(&name),
-            line.unwrap_or_default(),
+            zeile.unwrap_or_default(),
             cents(balance)
         )
         .expect("writing to a string");
@@ -350,8 +355,10 @@ async fn archive_files(
     }
     let invoices: Vec<(i64, String, Option<String>)> = sqlx::query_as(
         "SELECT i.id, i.file, i.file_name FROM private_item i WHERE i.file IS NOT NULL
-         AND EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
-                     AND p.date >= ? AND p.date <= ?) ORDER BY i.id",
+         AND (EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
+                      AND p.date >= ?1 AND p.date <= ?2)
+              OR EXISTS (SELECT 1 FROM asset a WHERE a.private_item_id = i.id
+                         AND a.acquired >= ?1 AND a.acquired <= ?2)) ORDER BY i.id",
     )
     .bind(&from)
     .bind(&to)

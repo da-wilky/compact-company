@@ -331,7 +331,7 @@ Read 2026-12-21 in the KoSIT validator configuration XRechnung 3.0.2 (2026-08-31
 
 BMF-Schreiben of 1 September 2026 with the form and its Anleitung (Version 2.5.1.1, August 2026). Read 2026-12-25 at https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf.
 
-The lines are renumbered from 2025; the Kennzahlen are not. Among them: AfA Zeilen 32–34 (Kz 136, 131, 130), each an "Übertrag aus" the Anlage AVEÜR; 44 Telekommunikation (280); 61 "Übrige unbeschränkt abziehbare Betriebsausgaben" (183); 72 "Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)" (147); 76 Summe Betriebsausgaben (199); 107 Entnahmen (122); 108 "Einlagen einschließlich Sach-, Leistungs- und Nutzungseinlagen" (123).
+The lines are renumbered from 2025; the Kennzahlen are not. Among them: AfA Zeilen 32–34 (Kz 136, 131, 130), each an "Übertrag aus" the Anlage AVEÜR; 44 Telekommunikation (280); 61 "Übrige unbeschränkt abziehbare Betriebsausgaben" (183); 72 "Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)" (147); 76 Summe Betriebsausgaben (199); 107 Entnahmen (122); 108 "Einlagen einschließlich Sach-, Leistungs- und Nutzungseinlagen" (123). The app keeps the 2025 Zeilen as keys and shows the 2026 ones for 2026 on (`tax::zeilen`).
 
 Zeile 61:
 > Tragen Sie hier die übrigen unbeschränkt abziehbaren Betriebsausgaben ein, soweit diese nicht in den Zeilen 24 bis 60 berücksichtigt worden sind.

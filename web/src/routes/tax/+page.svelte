@@ -165,7 +165,7 @@
 	const euerRow = (l: Schemas['Figure']) => ({
 		...l,
 		label: t(`tax.euer.${l.key}`),
-		code: t(l.kennzahl ? 'tax.zeile_kz' : 'tax.zeile', { line: parseInt(l.key), kz: l.kennzahl ?? '' })
+		code: t(l.kennzahl ? 'tax.zeile_kz' : 'tax.zeile', { line: euer?.zeilen[l.key] ?? '', kz: l.kennzahl ?? '' })
 	});
 	let euerView = $state<'overview' | 'elster'>('overview');
 	/** As typed into Mein ELSTER, whatever the UI language. */
@@ -397,23 +397,23 @@
 		{/if}
 		{#if tab === 'euer' && euer && euerView === 'elster'}
 			<p class="muted">{t('tax.elster_intro')}</p>
-			{#if euer.small_business}<p class="muted">{t('tax.elster_small_business')}</p>{/if}
-			{#if homeOfficeOver}<p class="alert" role="status">{t('tax.home_office_over')}</p>{/if}
+			{#if euer.small_business}<p class="muted">{t('tax.elster_small_business', { input: euer.zeilen['57'], paid: euer.zeilen['58'] })}</p>{/if}
+			{#if homeOfficeOver}<p class="alert" role="status">{t('tax.home_office_over', { line: euer.zeilen['66'] })}</p>{/if}
 			<h2>{t('tax.elster_income')}</h2>
 			{#each income as line (line.key)}{@render elsterLine(line)}{:else}<p class="card empty">{t('tax.nothing')}</p>{/each}
 			<h2>{t('tax.elster_expenses')}</h2>
 			{#each expenses as line (line.key)}{@render elsterLine(line)}{:else}<p class="card empty">{t('tax.nothing')}</p>{/each}
 			<h2>{t('tax.elster_profit')}</h2>
 			<div class="card elster">
-				{@render elsterRow(t('tax.elster_sum_income'), euer.income)}
-				{@render elsterRow(t('tax.elster_sum_expenses'), euer.expenses)}
+				{@render elsterRow(t('tax.elster_sum_income', { line: euer.zeilen['23'] }), euer.income)}
+				{@render elsterRow(t('tax.elster_sum_expenses', { line: euer.zeilen['75'] }), euer.expenses)}
 				{@render elsterRow(t(euer.profit < 0 ? 'tax.loss' : 'tax.profit'), euer.profit)}
 			</div>
 			{#if euer.withdrawals || euer.deposits}
 				<h2>{t('tax.elster_private')}</h2>
 				<div class="card elster">
-					{#if euer.withdrawals}{@render elsterRow(t('tax.elster_withdrawals'), euer.withdrawals)}{/if}
-					{#if euer.deposits}{@render elsterRow(t('tax.elster_deposits'), euer.deposits)}{/if}
+					{#if euer.withdrawals}{@render elsterRow(t('tax.elster_withdrawals', { line: euer.zeilen['106'] }), euer.withdrawals)}{/if}
+					{#if euer.deposits}{@render elsterRow(t('tax.elster_deposits', { line: euer.zeilen['107'] }), euer.deposits)}{/if}
 				</div>
 			{/if}
 		{:else if tab === 'euer' && euer}
@@ -426,7 +426,7 @@
 			{/if}
 			<h2>{t('tax.expenses')}</h2>
 			{#if expenses.length}
-				{#if homeOfficeOver}<p class="alert" role="status">{t('tax.home_office_over')}</p>{/if}
+				{#if homeOfficeOver}<p class="alert" role="status">{t('tax.home_office_over', { line: euer.zeilen['66'] })}</p>{/if}
 				{@render table(expenses.map(euerRow), false)}
 			{:else}
 				<p class="card empty">{t('tax.nothing')}</p>
@@ -441,7 +441,7 @@
 			</dl>
 		{/if}
 		{#if (tab === 'vat' && vat?.basis) || (tab === 'euer' && euer)}
-			<p class="muted small">{t('tax.check_forms')}</p>
+			<p class="muted small">{t('tax.check_forms', { form: euer?.form ?? 2026 })}</p>
 		{/if}
 	</div>
 {/if}

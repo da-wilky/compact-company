@@ -11,7 +11,8 @@ use crate::{
     rules::{Error, family, ids_sql, minor, rate_key, role, round},
 };
 
-/// A line of the Anlage EÜR (form 2025), by its Zeile.
+/// A line of the Anlage EÜR, keyed by its Zeile in the form 2025; `zeilen` gives those of later
+/// forms.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, sqlx::Type,
 )]
@@ -661,7 +662,78 @@ pub async fn vat_return(
 /// The 30 % of Bewirtung that may not be deducted, in Zeile 63's "nicht abziehbar" column.
 const ENTERTAINMENT_NON_DEDUCTIBLE: &str = "63_nd";
 
-/// The Kennzahl of an EÜR figure, as the form 2025 prints it.
+/// The Zeilen of the form 2025, which key the lines, and of the form 2026, which renumbered
+/// them; the sums, Entnahmen and Einlagen included.
+const ZEILEN: [(&str, &str); 50] = [
+    ("12", "12"),
+    ("15", "15"),
+    ("16", "16"),
+    ("17", "17"),
+    ("18", "18"),
+    ("23", "23"),
+    ("27", "29"),
+    ("29", "30"),
+    ("30", "31"),
+    ("32", "33"),
+    ("33", "34"),
+    ("36", "37"),
+    ("38", "39"),
+    ("39", "40"),
+    ("40", "41"),
+    ("41", "42"),
+    ("42", "43"),
+    ("43", "44"),
+    ("44", "45"),
+    ("45", "46"),
+    ("46", "47"),
+    ("47", "48"),
+    ("48", "49"),
+    ("49", "50"),
+    ("50", "51"),
+    ("51", "52"),
+    ("52", "53"),
+    ("53", "54"),
+    ("54", "55"),
+    ("55", "56"),
+    ("56", "57"),
+    ("57", "58"),
+    ("58", "59"),
+    ("60", "61"),
+    ("62", "63"),
+    ("62_nd", "63"),
+    ("63", "64"),
+    ("63_nd", "64"),
+    ("64", "65"),
+    ("66", "67"),
+    ("68", "69"),
+    ("69", "70"),
+    ("70", "71"),
+    ("71", "72"),
+    ("72", "73"),
+    ("73", "74"),
+    ("74", "75"),
+    ("75", "76"),
+    ("106", "107"),
+    ("107", "108"),
+];
+
+/// The form whose Zeilen the EÜR of `year` shows: 2025 up to then, 2026 from then on.
+pub fn form(year: i16) -> i16 {
+    year.clamp(2025, 2026)
+}
+
+/// Each line key with its Zeile in the form of `year`.
+pub fn zeilen(year: i16) -> BTreeMap<String, String> {
+    ZEILEN
+        .iter()
+        .map(|(key, later)| {
+            let zeile = if year >= 2026 { later } else { key };
+            ((*key).to_owned(), zeile.trim_end_matches("_nd").to_owned())
+        })
+        .collect()
+}
+
+/// The Kennzahl of an EÜR figure; the forms 2025 and 2026 share them.
 fn kennzahl(key: &str) -> Option<&'static str> {
     Some(match key {
         "12" => "111",
@@ -724,9 +796,13 @@ pub struct Euer {
     pub profit: i64,
     /// What each account adds to a line, as Mein ELSTER asks for single entries per line.
     pub entries: Vec<EuerEntry>,
-    /// Entnahmen (Zeile 106) and Einlagen (Zeile 107), EUR cents.
+    /// Entnahmen (key 106) and Einlagen (key 107), EUR cents.
     pub withdrawals: i64,
     pub deposits: i64,
+    /// The year of the form whose Zeilen `zeilen` gives.
+    pub form: i16,
+    /// The Zeile of each line key, the sums (23, 75), Entnahmen and Einlagen included.
+    pub zeilen: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -749,6 +825,7 @@ pub async fn euer(
     to: &str,
 ) -> Result<Euer, Error> {
     use EuerLine::*;
+    let year: i16 = from[..4].parse().expect("periods start on an ISO date");
     let journal = Journal::load(db, from, to).await?;
     let mut figures = Figures::default();
     let mut keys = BTreeSet::new();
@@ -851,5 +928,22 @@ pub async fn euer(
         entries,
         withdrawals: on_role("private_withdrawals"),
         deposits: -on_role("private_deposits"),
+        form: form(year),
+        zeilen: zeilen(year),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_form_2026_renumbers_the_zeilen_but_not_the_keys() {
+        let (old, new) = (zeilen(2025), zeilen(2026));
+        assert_eq!((old["60"].as_str(), new["60"].as_str()), ("60", "61"));
+        assert_eq!((old["62_nd"].as_str(), new["62_nd"].as_str()), ("62", "63"));
+        assert_eq!(new["107"], "108");
+        assert_eq!(zeilen(2031), new);
+        assert_eq!(zeilen(2019), old);
+    }
 }
