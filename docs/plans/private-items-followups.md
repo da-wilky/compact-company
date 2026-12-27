@@ -4,6 +4,6 @@ Done when: a private item's invoice is copied to the mirror and leaves it when d
 ## Steps
 - [x] mirror: private item invoices, queued on upload and delete, in resync
 - [x] retention: private item invoices listed, held by a contributed asset, download refused once deleted
-- [ ] tax: Zeilen per form year, texts without fixed line numbers
+- [x] tax: Zeilen per form year, texts without fixed line numbers
 ## Decisions
 ## Follow-ups

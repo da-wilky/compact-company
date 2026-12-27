@@ -278,12 +278,17 @@ async fn archive_files(
     .await?;
     let mut chart_csv =
         String::from("Konto;Name;Art;EÜR-Zeile;Saldo zum Jahresende (Soll positiv)\n");
+    let zeilen = crate::tax::zeilen(year);
     for (number, name, kind, line, balance) in accounts {
+        let zeile = line.map(|line| {
+            let suffix = if line.ends_with("_nd") { "_nd" } else { "" };
+            format!("{}{suffix}", zeilen.get(&line).unwrap_or(&line))
+        });
         writeln!(
             chart_csv,
             "{number};{};{kind};{};{}",
             csv(&name),
-            line.unwrap_or_default(),
+            zeile.unwrap_or_default(),
             cents(balance)
         )
         .expect("writing to a string");
