@@ -67,7 +67,7 @@ async fn answers_and_config_changes_make_versions_and_closing_archives_them() {
         assert!(bytes.starts_with(b"%PDF"));
     }
 
-    let last = jiff::Zoned::now().year() - 1;
+    let last = jiff::ZonedDateTime::now().year() - 1;
     app.ok(
         &mut owner,
         "POST",

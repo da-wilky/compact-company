@@ -327,7 +327,7 @@ fn compile(world: &DocWorld) -> Result<Rendered, Error> {
     let document = typst::compile::<PagedDocument>(world)
         .output
         .map_err(messages)?;
-    let now = jiff::Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC);
+    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let created = Datetime::from_ymd_hms(
         now.year().into(),
         now.month().unsigned_abs(),

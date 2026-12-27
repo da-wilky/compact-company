@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 /// Unix seconds of a wall-clock time in Berlin.
 fn at(day: &str, time: &str) -> i64 {
     format!("{day}T{time}[Europe/Berlin]")
-        .parse::<jiff::Zoned>()
+        .parse::<jiff::ZonedDateTime>()
         .unwrap()
         .timestamp()
         .as_second()

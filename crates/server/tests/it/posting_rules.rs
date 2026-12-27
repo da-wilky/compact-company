@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 fn today() -> String {
     jiff::Timestamp::now()
-        .to_zoned(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
+        .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
         .date()
         .to_string()
 }

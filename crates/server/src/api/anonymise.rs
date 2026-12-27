@@ -188,7 +188,7 @@ pub async fn anonymise_year(
         .map_err(ApiError::internal)?;
     let second = |y: i16| -> Result<i64, ApiError> {
         Ok(jiff::civil::date(y, 1, 1)
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .map_err(ApiError::internal)?
             .timestamp()
             .as_second())

@@ -1362,7 +1362,7 @@ pub fn timezone(business: &Business) -> jiff::tz::TimeZone {
 pub fn day(business: &Business, secs: i64) -> String {
     jiff::Timestamp::from_second(secs)
         .expect("stored times are valid")
-        .to_zoned(timezone(business))
+        .to_zoned_datetime(timezone(business))
         .date()
         .to_string()
 }

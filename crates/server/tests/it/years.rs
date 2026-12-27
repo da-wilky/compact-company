@@ -14,7 +14,7 @@ async fn a_closed_year_refuses_postings_and_its_archive_matches_its_manifest() {
     let mut owner = app.setup_owner().await;
     app.ready_to_issue(&mut owner).await;
     let last = jiff::Timestamp::now()
-        .to_zoned(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
+        .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
         .year()
         - 1;
     app.ok(

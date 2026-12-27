@@ -12,7 +12,7 @@ async fn stored_documents_reach_the_mirror_also_after_it_was_down() {
     let (url, dav) = webdav().await;
     let app = start(mirror_config(&url)).await;
     let mut owner = app.setup_owner().await;
-    let year = jiff::Zoned::now().year();
+    let year = jiff::ZonedDateTime::now().year();
 
     let response = app
         .multipart(
@@ -137,7 +137,7 @@ async fn names_follow_the_business_language_unless_the_mirror_sets_one() {
     let (url, dav) = webdav().await;
     let app = start(mirror_config(&url)).await;
     let mut owner = app.setup_owner().await;
-    let year = jiff::Zoned::now().year();
+    let year = jiff::ZonedDateTime::now().year();
     let today = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
     let response = app
         .multipart(
@@ -234,7 +234,7 @@ async fn a_renamed_supplier_renames_its_receipts() {
     let (url, dav) = webdav().await;
     let app = start(mirror_config(&url)).await;
     let mut owner = app.setup_owner().await;
-    let year = jiff::Zoned::now().year();
+    let year = jiff::ZonedDateTime::now().year();
     let today = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
     let supplier = app
         .ok(

@@ -189,7 +189,7 @@ username = "user"
 password_file = "/run/secrets/nextcloud"   # a Nextcloud app password
 
 [backup]                       # daily encrypted snapshots of the database and every file
-recipient = "age1…"            # age public key; keep its identity off the server
+recipient = "age1pq1…"         # age public key (a classic age1… works too); keep its identity off the server
 time = "03:00"                 # in the business's timezone
 keep_daily = 7                 # the newest snapshot of each of this many days is kept
 keep_monthly = 12              # and of each of this many months
@@ -224,7 +224,7 @@ With `[backup]` set, the app backs up every day at `time`. Each snapshot holds a
 Create the key once, on a machine other than the server:
 
 ```sh
-age-keygen -o backup.key     # prints the public key for `recipient`
+age-keygen -pq -o backup.key     # post-quantum; prints the public key for `recipient`
 ```
 
 Keep `backup.key` safe and off the server. It is the only way to read the backups.
