@@ -114,14 +114,14 @@
 							</thead>
 							<tbody>
 								{#each year.items as item (item.subject)}
-									<tr class:gone={item.deleted_at}>
+									<tr class={{ gone: item.deleted_at }}>
 										<td data-label={t('term.document')}>
 											<span class="muted">{kind(item)}</span>
 											{item.label}
 										</td>
 										<td data-label={t('books.date')}>{day(item.date)}</td>
 										<td data-label={t('term.retention_period')}>{t(`retention.class.${item.class}`)}</td>
-										<td data-label={t('term.status')} class:held={item.held}>{status(item)}</td>
+										<td class={{ held: item.held }} data-label={t('term.status')}>{status(item)}</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -160,7 +160,7 @@
 						{/each}
 					{/if}
 					{#if due(year)}
-						{@const names = [...year.anonymisation.customers, ...year.anonymisation.suppliers, ...year.anonymisation.users]}
+						{const names = $derived([...year.anonymisation.customers, ...year.anonymisation.suppliers, ...year.anonymisation.users])}
 						{#if names.length}
 							<p>{t('retention.names')}</p>
 							<ul class="names">

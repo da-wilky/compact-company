@@ -50,7 +50,7 @@ async fn an_anonymised_year_keeps_later_figures_and_no_names() {
         krume,
     )
     .await;
-    let this_year = jiff::Zoned::now().year();
+    let this_year = jiff::ZonedDateTime::now().year();
     let year = this_year - 11;
     app.ok(
         &mut owner,
@@ -112,7 +112,7 @@ async fn an_anonymised_year_keeps_later_figures_and_no_names() {
         .await;
     let start_at = jiff::civil::date(year, 6, 1)
         .at(9, 0, 0, 0)
-        .to_zoned(jiff::tz::TimeZone::UTC)
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
         .unwrap()
         .timestamp()
         .as_second();

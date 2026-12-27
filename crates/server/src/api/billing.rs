@@ -336,7 +336,7 @@ fn bound(
         return None;
     };
     date.saturating_add(jiff::Span::new().days(days))
-        .to_zoned(documents::timezone(business))
+        .to_zoned_datetime(documents::timezone(business))
         .ok()
         .map(|z| z.timestamp().as_second())
 }

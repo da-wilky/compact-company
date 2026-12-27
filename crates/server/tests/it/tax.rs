@@ -11,7 +11,7 @@ const UBL: &[u8] = include_bytes!("../fixtures/xrechnung-ubl.xml");
 
 fn day(offset: i64) -> String {
     jiff::Timestamp::now()
-        .to_zoned(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
+        .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
         .date()
         .checked_add(jiff::Span::new().days(offset))
         .unwrap()

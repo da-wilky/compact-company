@@ -77,13 +77,13 @@
 			{#if todos.length}
 				<ul class="list">
 					{#each todos as todo (todo.id)}
-						{@const due = dueLabel(todo.due_date, todo.done)}
+						{const due = $derived(dueLabel(todo.due_date, todo.done))}
 						<li>
 							<div>
 								<a href="/todos/{todo.id}">{todo.title}</a>
 								<small class="muted">{todo.customer_name} · {todo.project_name}</small>
 							</div>
-							{#if due}<small class:overdue={due.overdue}>{due.text}</small>{/if}
+							{#if due}<small class={{ overdue: due.overdue }}>{due.text}</small>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -121,10 +121,10 @@
 				{#if deadlines.length}
 					<ul class="list">
 						{#each deadlines as deadline (deadline.key)}
-							{@const left = daysUntil(deadline.due)}
+							{const left = $derived(daysUntil(deadline.due))}
 							<li>
 								<strong>{deadlineTitle(deadline)}</strong>
-								<small class:overdue={left <= 7}>{formatDay(deadline.due, { dateStyle: 'medium' })}</small>
+								<small class={{ overdue: left <= 7 }}>{formatDay(deadline.due, { dateStyle: 'medium' })}</small>
 							</li>
 						{/each}
 					</ul>
@@ -190,7 +190,7 @@
 									<a href={`/documents/${invoice.id}`}>{invoice.number}</a>
 									<small class="muted">{invoice.customer_name}{#if invoice.due_date}&nbsp;· {t('documents.due_date')} {formatDay(invoice.due_date, { dateStyle: 'medium' })}{/if}</small>
 								</div>
-								<span class="amount" class:overdue={invoice.overdue}>{formatMoney(invoice.due.minor, invoice.due.currency)}</span>
+								<span class={['amount', { overdue: invoice.overdue }]}>{formatMoney(invoice.due.minor, invoice.due.currency)}</span>
 							</li>
 						{/each}
 					</ul>

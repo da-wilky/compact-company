@@ -184,7 +184,7 @@
 									: formatMoney(project.hourly_rate, project.currency)}
 								· {t(project.billable ? 'projects.billable' : 'projects.not_billable')}
 								{#if seesHours()}
-									{@const h = byProject.get(project.id)}
+									{const h = $derived(byProject.get(project.id))}
 									· {t('hours.spent')} {clock(h?.tracked ?? 0)} · {t('hours.unpaid')} {clock(h ? unpaid(h) : 0)}
 								{/if}
 							</small>

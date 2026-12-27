@@ -67,7 +67,7 @@
 				</thead>
 				<tbody>
 					{#each shown as project (project.id)}
-						{@const h = byProject.get(project.id)}
+						{const h = $derived(byProject.get(project.id))}
 						<tr>
 							<td data-label={t('term.project')}><a href="/projects/{project.id}">{project.name}</a></td>
 							<td data-label={t('term.customer')}>

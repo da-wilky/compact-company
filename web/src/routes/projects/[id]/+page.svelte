@@ -91,7 +91,7 @@
 						</thead>
 						<tbody>
 							{#each rows as row (row.id)}
-								<tr class:done={row.done}>
+								<tr class={{ done: row.done }}>
 									<td data-label={t('term.todo')}>
 										<span class="title">{#if row.id != null && works}<a href="/todos/{row.id}">{row.title}</a>{:else}{row.title}{/if}</span>
 									</td>

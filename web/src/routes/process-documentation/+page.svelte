@@ -94,7 +94,7 @@
 
 		<form class="stack" onsubmit={save}>
 			{#each parts as part (part)}
-				{@const questions = view.questions.filter((q) => q.part === part)}
+				{const questions = $derived(view.questions.filter((q) => q.part === part))}
 				{#if questions.length}
 					<section class="card stack">
 						<h2>{t(`process.part.${part}`)}</h2>

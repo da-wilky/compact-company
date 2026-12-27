@@ -25,7 +25,7 @@
 	} = $props();
 </script>
 
-<label class:invalid={error} class:inline>
+<label class={{ invalid: error, inline }}>
 	<span class="label">{label}{#if hint}<Hint term={hint} />{/if}</span>
 	{#if suffix}
 		<span class="group">{@render children()}<span class="suffix">{suffix}</span></span>

@@ -43,7 +43,7 @@
 		{#each rows as row, i (row.key)}
 			<li>
 				<span class="position">{i + 1}</span>
-				<input aria-label={t('statuses.name')} bind:value={row.name} class:invalid={error?.fields?.[`${i}.name`]} />
+				<input class={{ invalid: error?.fields?.[`${i}.name`] }} aria-label={t('statuses.name')} bind:value={row.name} />
 				<label class="row done"><input type="checkbox" bind:checked={row.done} />{t('statuses.done')}</label>
 				<button type="button" class="ghost icon" aria-label={t('statuses.up')} disabled={i === 0} onclick={() => shift(i, -1)}>
 					<Icon name="chevron_up" size={18} />

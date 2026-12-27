@@ -22,11 +22,48 @@ use crate::{
 /// `snapshots/<name>/files`, written last; every stored file once under `files/<hash>`.
 pub struct Backup {
     store: Arc<dyn ObjectStore>,
-    recipient: age::x25519::Recipient,
+    recipient: Recipient,
     time: jiff::civil::Time,
     keep_daily: usize,
     keep_monthly: usize,
     running: tokio::sync::Mutex<()>,
+}
+
+/// A post-quantum recipient (`age1pq1…`), or a classic X25519 one (`age1…`) as earlier backups
+/// were encrypted to.
+enum Recipient {
+    PostQuantum(age::pq::Recipient),
+    #[expect(
+        deprecated,
+        reason = "configs made before age 0.13 name a classic recipient"
+    )]
+    Classic(age::x25519::Recipient),
+}
+
+impl FromStr for Recipient {
+    type Err = &'static str;
+
+    fn from_str(key: &str) -> Result<Self, Self::Err> {
+        if key.starts_with("age1pq1") {
+            key.parse().map(Self::PostQuantum)
+        } else {
+            key.parse().map(Self::Classic)
+        }
+    }
+}
+
+impl Recipient {
+    fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>, age::EncryptError> {
+        match self {
+            Self::PostQuantum(r) => age::encrypt(r, bytes),
+            Self::Classic(r) => age::encrypt(r, bytes),
+        }
+    }
+}
+
+enum Identity {
+    PostQuantum(age::pq::Identity),
+    Classic(age::x25519::Identity),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -66,8 +103,7 @@ impl Backup {
     pub fn new(config: &config::Backup) -> Result<Self, Error> {
         Ok(Self {
             store: store(config)?,
-            recipient: age::x25519::Recipient::from_str(&config.recipient)
-                .map_err(Error::Recipient)?,
+            recipient: Recipient::from_str(&config.recipient).map_err(Error::Recipient)?,
             time: config.time,
             keep_daily: config.keep_daily,
             keep_monthly: config.keep_monthly,
@@ -161,7 +197,7 @@ async fn snapshot(app: &App, backup: &Backup) -> Result<(String, i64), Error> {
         .await?;
     let bytes = std::fs::read(&copy);
     std::fs::remove_file(&copy)?;
-    let encrypted = age::encrypt(&backup.recipient, &bytes?)?;
+    let encrypted = backup.recipient.encrypt(&bytes?)?;
     backup
         .store
         .put(&database(&name), Bytes::from(encrypted).into())
@@ -176,7 +212,7 @@ async fn snapshot(app: &App, backup: &Backup) -> Result<(String, i64), Error> {
             continue;
         }
         let bytes = app.files.get(*hash).await?;
-        let encrypted = age::encrypt(&backup.recipient, &bytes)?;
+        let encrypted = backup.recipient.encrypt(&bytes)?;
         backup
             .store
             .put(&file(&hex), Bytes::from(encrypted).into())
@@ -346,8 +382,8 @@ pub async fn schedule(app: Arc<App>) {
 async fn due(app: &App, backup: &Backup) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     let business = app.settings.business().await?;
     let tz = jiff::tz::TimeZone::get(business.timezone.as_deref().unwrap_or("Europe/Berlin"))?;
-    let now = jiff::Timestamp::now().to_zoned(tz.clone());
-    let at = now.date().to_datetime(backup.time).to_zoned(tz)?;
+    let now = jiff::Timestamp::now().to_zoned_datetime(tz.clone());
+    let at = now.date().to_datetime(backup.time).to_zoned_datetime(tz)?;
     if now < at {
         return Ok(false);
     }
@@ -364,19 +400,27 @@ async fn due(app: &App, backup: &Backup) -> Result<bool, Box<dyn std::error::Err
     Ok(!done && !tried)
 }
 
-fn identity(path: &Path) -> Result<age::x25519::Identity, Error> {
+fn identity(path: &Path) -> Result<Identity, Error> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| Error::Identity(path.to_owned(), e.to_string()))?;
-    text.lines()
+    let key = text
+        .lines()
         .map(str::trim)
         .find(|line| !line.is_empty() && !line.starts_with('#'))
-        .ok_or_else(|| Error::Identity(path.to_owned(), "no key in it".into()))?
-        .parse()
-        .map_err(|e: &str| Error::Identity(path.to_owned(), e.to_owned()))
+        .ok_or_else(|| Error::Identity(path.to_owned(), "no key in it".into()))?;
+    if key.starts_with("AGE-SECRET-KEY-PQ-") {
+        key.parse().map(Identity::PostQuantum)
+    } else {
+        key.parse().map(Identity::Classic)
+    }
+    .map_err(|e: &str| Error::Identity(path.to_owned(), e.to_owned()))
 }
 
-fn decrypt(identity: &age::x25519::Identity, bytes: &[u8]) -> Result<Vec<u8>, Error> {
-    Ok(age::decrypt(identity, bytes)?)
+fn decrypt(identity: &Identity, bytes: &[u8]) -> Result<Vec<u8>, Error> {
+    Ok(match identity {
+        Identity::PostQuantum(i) => age::decrypt(i, bytes)?,
+        Identity::Classic(i) => age::decrypt(i, bytes)?,
+    })
 }
 
 /// Snapshot names in the configured bucket, oldest first.

@@ -298,7 +298,7 @@
 			{#if postings.length}
 				<ul class="journal">
 					{#each postings as p (p.id)}
-						<li class="card" class:reversed={p.reversed_by != null} id="posting-{p.id}">
+						<li class={['card', { reversed: p.reversed_by != null }]} id="posting-{p.id}">
 							<div class="head">
 								<span class="date">{day(p.date)}</span>
 								{#if p.document_id}
@@ -404,7 +404,7 @@
 				<button type="button" class="ghost" onclick={() => lines.push({ account_id: undefined, debit: '', credit: '' })}>
 					<Icon name="plus" size={18} />{t('books.add_line')}
 				</button>
-				<small class:error={difference !== 0} class="muted">{t('books.difference', { amount: eur(difference) })}</small>
+				<small class={['muted', { error: difference !== 0 }]}>{t('books.difference', { amount: eur(difference) })}</small>
 			</div>
 			{#if postingError?.fields?.lines}<small class="error">{t('books.unbalanced')}</small>{/if}
 		</fieldset>

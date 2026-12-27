@@ -293,7 +293,7 @@
 	{#if receipt.file_deleted_at}
 		<p class="muted" role="status">{t('retention.file_deleted', { date: formatDay(isoDay(new Date(receipt.file_deleted_at * 1000)), { dateStyle: 'medium' }) })}</p>
 	{/if}
-	<div class="split" class:with-file={file && receipt.file_type !== 'application/xml'}>
+	<div class={['split', { 'with-file': file && receipt.file_type !== 'application/xml' }]}>
 		{#if file && receipt.file_type !== 'application/xml'}
 			<div class="preview card">
 				{#if receipt.file_type?.startsWith('image/')}
@@ -343,7 +343,7 @@
 					<fieldset class="stack">
 						<legend>{t('books.lines')}</legend>
 						{#each lines as line, i (i)}
-							<div class="line" class:simple>
+							<div class={['line', { simple }]}>
 								<input class="description" aria-label={t('documents.description')} placeholder={t('documents.description')} bind:value={line.description} />
 								<AccountSelect
 									class="account"

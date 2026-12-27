@@ -1128,7 +1128,7 @@ pub fn rule_error(error: rules::Error) -> ApiError {
 pub fn today(business: &Business) -> Result<jiff::civil::Date, ApiError> {
     let tz = jiff::tz::TimeZone::get(business.timezone.as_deref().unwrap_or("Europe/Berlin"))
         .map_err(ApiError::internal)?;
-    Ok(jiff::Timestamp::now().to_zoned(tz).date())
+    Ok(jiff::Timestamp::now().to_zoned_datetime(tz).date())
 }
 
 pub async fn business(app: &App) -> Result<Business, ApiError> {

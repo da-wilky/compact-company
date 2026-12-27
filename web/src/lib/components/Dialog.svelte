@@ -28,7 +28,7 @@
 
 <dialog
 	bind:this={dialog}
-	class:sheet
+	class={{ sheet }}
 	onclose={() => (open = false)}
 	onclick={(e) => e.target === dialog && (open = false)}
 	aria-labelledby={id}

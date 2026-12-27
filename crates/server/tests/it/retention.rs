@@ -14,7 +14,7 @@ async fn files_past_their_period_are_deleted_and_pruned_from_archive_and_mirror(
     let app = start(mirror_config(&url)).await;
     let mut owner = app.setup_owner().await;
     let customer = app.ready_to_issue(&mut owner).await;
-    let this_year = jiff::Zoned::now().year();
+    let this_year = jiff::ZonedDateTime::now().year();
     let year = this_year - 10;
     app.ok(
         &mut owner,

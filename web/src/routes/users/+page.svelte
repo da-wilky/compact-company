@@ -94,7 +94,7 @@
 			</thead>
 			<tbody>
 				{#each users as user (user.id)}
-					<tr class:inactive={!user.active}>
+					<tr class={{ inactive: !user.active }}>
 						<td data-label={t('users.name')}><strong>{user.name}</strong></td>
 						<td data-label={t('users.role')}>
 							<select

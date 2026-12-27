@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 fn in_days(days: i64) -> String {
     jiff::Timestamp::now()
-        .to_zoned(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
+        .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
         .date()
         .saturating_add(jiff::Span::new().days(days))
         .to_string()

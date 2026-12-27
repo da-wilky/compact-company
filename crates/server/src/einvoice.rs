@@ -500,7 +500,7 @@ pub fn cii(data: &Data, flavour: Flavour) -> Vec<u8> {
                 .child(settlement),
         );
 
-    let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+    let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
     writer
         .write_event(Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)))
         .and_then(|()| invoice.write(&mut writer))

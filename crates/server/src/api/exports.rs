@@ -123,7 +123,7 @@ pub async fn buchungsstapel(
         }
     }
     let created = jiff::Timestamp::now()
-        .to_zoned(
+        .to_zoned_datetime(
             jiff::tz::TimeZone::get(business.timezone.as_deref().unwrap_or("Europe/Berlin"))
                 .map_err(ApiError::internal)?,
         )

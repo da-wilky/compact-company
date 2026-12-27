@@ -204,7 +204,7 @@
 			<h2>{t('business.section_mail')}</h2>
 			<p class="muted wide">{t('business.mail_hint')}</p>
 			{#each ['de', 'en'] as const as language (language)}
-				{@const key = `mail_frame_${language}` as const}
+				{const key = $derived(`mail_frame_${language}` as const)}
 				<div class="wide frame">
 					<Field label={t(`business.${key}`)} error={error?.fields?.[key]} note={note(key)}>
 						<textarea

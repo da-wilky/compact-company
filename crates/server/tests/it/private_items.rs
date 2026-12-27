@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 fn this_year() -> i16 {
     jiff::Timestamp::now()
-        .to_zoned(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
+        .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap())
         .year()
 }
 

@@ -84,7 +84,7 @@
 							</td>
 							<td data-label={t('customers.email')}>{customer.email ?? '–'}</td>
 							{#if seesHours()}
-								{@const h = byCustomer.get(customer.id)}
+								{const h = $derived(byCustomer.get(customer.id))}
 								<td class="num" data-label={t('hours.spent')}>{clock(h?.tracked ?? 0)}</td>
 								<td class="num" data-label={t('hours.unpaid')}>{clock(h ? unpaid(h) : 0)}</td>
 							{/if}

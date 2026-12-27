@@ -26,7 +26,7 @@ fn bucket_file(root: &Path, hash: ContentHash) -> std::path::PathBuf {
 #[tokio::test]
 async fn a_backup_restores_onto_a_fresh_instance_with_matching_checksums() {
     let (endpoint, bucket) = s3("backups").await;
-    let identity = age::x25519::Identity::generate();
+    let identity = age::pq::Identity::generate();
     let keys = tempfile::tempdir().unwrap();
     let identity_file = keys.path().join("identity.txt");
     std::fs::write(
@@ -49,7 +49,7 @@ async fn a_backup_restores_onto_a_fresh_instance_with_matching_checksums() {
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
-    let last = jiff::Zoned::now().year() - 1;
+    let last = jiff::ZonedDateTime::now().year() - 1;
     close_years(&app, &mut owner, last, last).await;
 
     let first = backup::run(&app.app).await.unwrap();
@@ -81,7 +81,7 @@ async fn a_backup_restores_onto_a_fresh_instance_with_matching_checksums() {
     let wrong = keys.path().join("wrong.txt");
     std::fs::write(
         &wrong,
-        age::secrecy::ExposeSecret::expose_secret(&age::x25519::Identity::generate().to_string()),
+        age::secrecy::ExposeSecret::expose_secret(&age::pq::Identity::generate().to_string()),
     )
     .unwrap();
     assert!(

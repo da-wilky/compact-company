@@ -214,7 +214,7 @@
 	<div class="steps">
 		{#each columns as column, i (column.status.id)}
 			<button
-				class:current={i === index}
+				class={{ current: i === index }}
 				aria-current={i === index ? 'true' : undefined}
 				onclick={() => (index = i)}
 			>
@@ -225,11 +225,10 @@
 	</div>
 {/if}
 
-<div class="viewport" bind:clientWidth={width} class:narrow>
+<div class={['viewport', { narrow }]} bind:clientWidth={width}>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="track"
-		class:animate={!swiping && !drag}
+		class={['track', { animate: !swiping && !drag }]}
 		style:transform={narrow ? `translateX(${offset}px)` : undefined}
 		style:--column={narrow ? `${width - 2 * PEEK}px` : undefined}
 		onpointerdown={down}
@@ -238,9 +237,8 @@
 	>
 		{#each columns as column (column.status.id)}
 			<section
-				class="column"
+				class={['column', { target: drag?.target?.statusId === column.status.id }]}
 				data-status={column.status.id}
-				class:target={drag?.target?.statusId === column.status.id}
 				aria-label={column.status.name}
 			>
 				<h2>
@@ -271,9 +269,9 @@
 
 	{#if drag && narrow}
 		{#each sides as side (side)}
-			{@const next = columns[index + (side === 'left' ? -1 : 1)]}
+			{const next = $derived(columns[index + (side === 'left' ? -1 : 1)])}
 			{#if next}
-				<div class="edge {side}" class:active={drag.edge === side}>
+				<div class={['edge', side, { active: drag.edge === side }]}>
 					<span>{next.status.name}</span>
 				</div>
 			{/if}
