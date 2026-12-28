@@ -729,8 +729,8 @@ fn fixed(part: Part, taxation: Taxation) -> Vec<(Text, Text)> {
             (
                 t("Eingangsbelege", "Receipts"),
                 t(
-                    "Belege werden als PDF, Foto oder E-Rechnung hochgeladen; E-Rechnungen (ZUGFeRD, XRechnung CII und UBL) liest die App selbst, und das XML bleibt im Format des Eingangs. Jede Zeile erhält Konto und Steuersatz. Ein gebuchter Beleg ändert sich nie; korrigiert wird durch Stornierung.",
-                    "Receipts are uploaded as PDF, photo or e-invoice; the app reads e-invoices (ZUGFeRD, XRechnung CII and UBL) itself, and the XML is kept in the format received. Each line gets an account and a VAT rate. A booked receipt never changes; it is corrected by a reversal.",
+                    "Belege werden als PDF, Foto oder E-Rechnung hochgeladen; E-Rechnungen (ZUGFeRD, XRechnung CII und UBL) liest die App selbst, und das XML bleibt im Format des Eingangs. Jede Zeile erhält Konto und Steuersatz. Ein gebuchter Beleg ändert sich nie; korrigiert wird durch Stornierung. Weitere Unterlagen wie Verträge, Aktennotizen oder AGB hängen als Anhang mit Bezeichnung am Beleg, Anlagegut oder privaten Wirtschaftsgut, auch nach der Buchung; ein Anhang eines gebuchten Datensatzes wird nie gelöscht, nur durch eine neue Fassung ersetzt, und die alte bleibt erhalten.",
+                    "Receipts are uploaded as PDF, photo or e-invoice; the app reads e-invoices (ZUGFeRD, XRechnung CII and UBL) itself, and the XML is kept in the format received. Each line gets an account and a VAT rate. A booked receipt never changes; it is corrected by a reversal. Further records such as contracts, memos or terms of service are attached with a label to the receipt, fixed asset or private item, also after booking; an attachment of a booked record is never deleted, only superseded by a new version, and the old one stays.",
                 ),
             ),
             (
@@ -779,8 +779,8 @@ fn fixed(part: Part, taxation: Taxation) -> Vec<(Text, Text)> {
             (
                 t("Abschluss eines Jahres", "Closing a year"),
                 t(
-                    "Ein abgeschlossenes Jahr nimmt keine Buchung mehr an. Sein Archiv enthält Journal, Konten, DATEV-Export, Steuerzahlen, alle Dokumente, Belege und Kontoauszüge, das Änderungsprotokoll und diese Verfahrensdokumentation, mit einer SHA-256-Prüfsumme je Datei.",
-                    "A closed year takes no more postings. Its archive holds the journal, accounts, DATEV export, tax figures, every document, receipt and bank statement, the audit log and this process documentation, with a SHA-256 checksum per file.",
+                    "Ein abgeschlossenes Jahr nimmt keine Buchung mehr an. Sein Archiv enthält Journal, Konten, DATEV-Export, Steuerzahlen, alle Dokumente, Belege, Anhänge und Kontoauszüge, das Änderungsprotokoll und diese Verfahrensdokumentation, mit einer SHA-256-Prüfsumme je Datei. Ein Anhang, der nach dem Abschluss hinzukommt, geht in das Archiv des Jahres, in dem er hinzukam.",
+                    "A closed year takes no more postings. Its archive holds the journal, accounts, DATEV export, tax figures, every document, receipt, attachment and bank statement, the audit log and this process documentation, with a SHA-256 checksum per file. An attachment added after the year is closed goes into the archive of the year it was added in.",
                 ),
             ),
         ],

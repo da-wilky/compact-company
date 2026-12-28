@@ -112,13 +112,17 @@ impl Mirror {
     }
 }
 
-/// Marks a record's files for copying; call it in the transaction that changes the record.
+/// Marks a record's files for copying, with its attachments, which are named after it; call it
+/// in the transaction that changes the record, before deleting one.
 pub async fn queue(app: &App, tx: &mut SqliteConnection, subject: &str) -> Result<(), sqlx::Error> {
     if app.mirror.is_none() {
         return Ok(());
     }
     sqlx::query(
-        "INSERT INTO mirror_pending (subject, due_at) VALUES (?, ?)
+        "INSERT INTO mirror_pending (subject, due_at)
+         SELECT ?1, ?2 UNION SELECT 'attachment:' || id, ?2 FROM attachment
+         WHERE 'receipt:' || receipt_id = ?1 OR 'asset:' || asset_id = ?1
+           OR 'private_item:' || private_item_id = ?1
          ON CONFLICT (subject) DO UPDATE SET due_at = excluded.due_at, attempts = 0,
          seq = seq + 1",
     )
@@ -136,7 +140,7 @@ pub async fn resync(db: &SqlitePool) -> Result<u64, sqlx::Error> {
          SELECT subject, ?1, 1 FROM (
            SELECT 'document:' || id AS subject FROM document WHERE status = 'issued'
            UNION SELECT 'receipt:' || id FROM receipt WHERE file IS NOT NULL
-           UNION SELECT 'private_item:' || id FROM private_item WHERE file IS NOT NULL
+           UNION SELECT 'attachment:' || id FROM attachment
            UNION SELECT 'bank_import:' || id FROM bank_import
            UNION SELECT 'year:' || year FROM closed_year
            UNION SELECT 'process:' || id FROM process_version
@@ -400,53 +404,67 @@ async fn wanted(
             }
         }
         "receipt" => {
-            let row: Option<Receipt> = sqlx::query_as(
-                "SELECT r.file, r.file_name, r.file_type, r.date, r.number, s.name AS supplier,
-                 date(r.created_at, 'unixepoch') AS created
-                 FROM receipt r LEFT JOIN supplier s ON s.id = r.supplier_id
-                 WHERE r.id = ? AND r.file IS NOT NULL",
+            let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT file, file_name, file_type FROM receipt WHERE id = ? AND file IS NOT NULL",
             )
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            if let Some(r) = row {
-                let date = r.date.unwrap_or(r.created);
-                let mut parts = vec![date.clone()];
-                parts.extend(r.supplier);
-                parts.extend(r.number);
-                if parts.len() == 1 {
-                    parts.push(format!("{} {id}", language.pick("Beleg", "Receipt")));
-                }
-                let ext = extension(r.file_name.as_deref(), r.file_type.as_deref());
-                add(
-                    format!(
-                        "{}/{}/{}{ext}",
-                        &date[..4],
-                        language.pick("Belege", "Receipts"),
-                        name(&parts.join(" "))
-                    ),
-                    &r.file,
-                );
+            if let Some((file, file_name, file_type)) = row
+                && let Some((folder, base)) = receipt_name(&mut db, id, language).await?
+            {
+                let ext = extension(file_name.as_deref(), file_type.as_deref());
+                add(format!("{folder}/{}{ext}", name(&base)), &file);
             }
         }
-        "private_item" => {
-            let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
-                "SELECT file, file_name, file_type, acquired || ' ' || name || ' ' || id FROM private_item
-                     WHERE id = ? AND file IS NOT NULL",
+        "attachment" => {
+            let row: Option<Attachment> = sqlx::query_as(
+                "SELECT a.label, a.file, a.file_name, a.file_type, a.receipt_id, a.asset_id,
+                 a.private_item_id, EXISTS (SELECT 1 FROM attachment n WHERE n.replaces = a.id)
+                 AS replaced
+                 FROM attachment a WHERE a.id = ?",
             )
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            if let Some((file, file_name, file_type, label)) = row {
-                let ext = extension(file_name.as_deref(), file_type.as_deref());
-                add(
-                    format!(
-                        "{}/{}{ext}",
-                        language.pick("Private Wirtschaftsgüter", "Private items"),
-                        name(&label)
-                    ),
-                    &file,
-                );
+            let Some(a) = row else {
+                return Ok(files);
+            };
+            let record = match (a.receipt_id, a.asset_id, a.private_item_id) {
+                (Some(receipt), _, _) => receipt_name(&mut db, receipt, language).await?,
+                (_, Some(asset), _) => sqlx::query_scalar(
+                    "SELECT acquired || ' ' || name || ' ' || id FROM asset WHERE id = ?",
+                )
+                .bind(asset)
+                .fetch_optional(&mut *db)
+                .await?
+                .map(|base| {
+                    (
+                        language.pick("Anlagegüter", "Fixed assets").to_owned(),
+                        base,
+                    )
+                }),
+                (_, _, Some(item)) => sqlx::query_scalar(
+                    "SELECT acquired || ' ' || name || ' ' || id FROM private_item WHERE id = ?",
+                )
+                .bind(item)
+                .fetch_optional(&mut *db)
+                .await?
+                .map(|base| {
+                    let folder = language.pick("Private Wirtschaftsgüter", "Private items");
+                    (folder.to_owned(), base)
+                }),
+                _ => None,
+            };
+            if let Some((folder, base)) = record {
+                let replaced = if a.replaced {
+                    format!(" ({})", language.pick("ersetzt", "replaced"))
+                } else {
+                    String::new()
+                };
+                let ext = extension(a.file_name.as_deref(), Some(&a.file_type));
+                let file = name(&format!("{base} - {} {id}{replaced}", a.label));
+                add(format!("{folder}/{file}{ext}"), &a.file);
             }
         }
         "bank_import" => {
@@ -511,14 +529,40 @@ async fn wanted(
 }
 
 #[derive(sqlx::FromRow)]
-struct Receipt {
+struct Attachment {
+    label: String,
     file: String,
     file_name: Option<String>,
-    file_type: Option<String>,
-    date: Option<String>,
-    number: Option<String>,
-    supplier: Option<String>,
-    created: String,
+    file_type: String,
+    receipt_id: Option<i64>,
+    asset_id: Option<i64>,
+    private_item_id: Option<i64>,
+    replaced: bool,
+}
+
+/// The folder and name a receipt's files are copied under.
+async fn receipt_name(
+    db: &mut SqliteConnection,
+    id: i64,
+    language: Language,
+) -> Result<Option<(String, String)>, sqlx::Error> {
+    let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT coalesce(r.date, date(r.created_at, 'unixepoch')), s.name, r.number
+         FROM receipt r LEFT JOIN supplier s ON s.id = r.supplier_id WHERE r.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|(date, supplier, number)| {
+        let mut parts = vec![date.clone()];
+        parts.extend(supplier);
+        parts.extend(number);
+        if parts.len() == 1 {
+            parts.push(format!("{} {id}", language.pick("Beleg", "Receipt")));
+        }
+        let folder = format!("{}/{}", &date[..4], language.pick("Belege", "Receipts"));
+        (folder, parts.join(" "))
+    }))
 }
 
 fn folder(kind: Kind, language: Language) -> &'static str {
@@ -560,6 +604,7 @@ fn extension(file_name: Option<&str>, file_type: Option<&str>) -> String {
             "application/pdf" => Some("pdf"),
             "image/jpeg" => Some("jpg"),
             "image/png" => Some("png"),
+            "image/webp" => Some("webp"),
             "application/xml" | "text/xml" => Some("xml"),
             _ => None,
         }

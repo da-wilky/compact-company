@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { api, call, clientError, type ApiError, type Schemas } from '#lib/api/index.ts';
 	import AccountSelect from '#lib/components/AccountSelect.svelte';
+	import Attachments from '#lib/components/Attachments.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -503,6 +504,17 @@
 					</section>
 				{/if}
 			{/if}
+
+			<section class="card stack">
+				<h2>{t('attachments.title')}</h2>
+				<Attachments
+					attachments={receipt.attachments}
+					path="/api/receipts/{id}/attachments"
+					editable={owner}
+					booked={receipt.status === 'booked'}
+					onchange={(list) => receipt && (receipt.attachments = list)}
+				/>
+			</section>
 		</div>
 	</div>
 

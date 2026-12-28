@@ -28,6 +28,10 @@ What follows for the app:
 - A delivery note that isn't a booking document: until its invoice is sent (Satz 4)
 - No deletion while the year's tax assessment period is open (Satz 5); only the owner knows, so deletion needs their confirmation
 
+## § 146 Abs. 4 AO – Unveränderbarkeit
+
+Read 2026-12-28 at https://www.gesetze-im-internet.de/ao_1977/__146.html. Its wording is the one GoBD Rz. 58 and 107 quote: a booking or record may not be changed so "dass der ursprüngliche Inhalt nicht mehr feststellbar ist", nor in a way that leaves it uncertain whether a change was made originally or later.
+
 ## § 14b UStG – Aufbewahrung von Rechnungen
 
 Read 2026-11-13 at https://www.gesetze-im-internet.de/ustg_1980/__14b.html (footnote: "Zur Anwendung vgl. § 27").
@@ -96,6 +100,42 @@ Rz. 139 (excerpt):
 
 Rz. 140:
 > Nach der bildlichen Erfassung im Sinne der Rz. 130 dürfen Papierdokumente vernichtet werden, soweit sie nicht nach außersteuerlichen oder steuerlichen Vorschriften im Original aufzubewahren sind. Der Steuerpflichtige muss entscheiden, ob Dokumente, deren Beweiskraft bei der Aufbewahrung in elektronischer Form nicht erhalten bleibt, zusätzlich in der Originalform aufbewahrt werden sollen.
+
+### Belege, changes and logging (Rz. 58, 59, 61, 64, 71, 108, 110, 111, 117, 2019 text)
+
+Read 2026-12-28 from the same copy; the 2025 letter does not change them, the 2024 letter is still unread.
+
+Rz. 58:
+> Eine Buchung oder eine Aufzeichnung darf nicht in einer Weise verändert werden, dass der ursprüngliche Inhalt nicht mehr feststellbar ist. Auch solche Veränderungen dürfen nicht vorgenommen werden, deren Beschaffenheit es ungewiss lässt, ob sie ursprünglich oder erst später gemacht worden sind (§ 146 Absatz 4 AO, § 239 Absatz 3 HGB).
+
+Rz. 59 (excerpt):
+> Veränderungen und Löschungen von und an elektronischen Buchungen oder Aufzeichnungen (vgl. Rzn. 3 bis 5) müssen daher so protokolliert werden, dass die Voraussetzungen des § 146 Absatz 4 AO bzw. § 239 Absatz 3 HGB erfüllt sind (siehe auch unter 8). Für elektronische Dokumente und andere elektronische Unterlagen, die gem. § 147 AO aufbewahrungspflichtig und nicht Buchungen oder Aufzeichnungen sind, gilt dies sinngemäß.
+
+Rz. 61:
+> Jeder Geschäftsvorfall ist urschriftlich bzw. als Kopie der Urschrift zu belegen. Ist kein Fremdbeleg vorhanden, muss ein Eigenbeleg erstellt werden. Zweck der Belege ist es, den sicheren und klaren Nachweis über den Zusammenhang zwischen den Vorgängen in der Realität einerseits und dem aufgezeichneten oder gebuchten Inhalt in Büchern oder sonst erforderlichen Aufzeichnungen und ihre Berechtigung andererseits zu erbringen (Belegfunktion). Auf die Bezeichnung als „Beleg“ kommt es nicht an. […]
+
+Rz. 64 (excerpt):
+> […] Bei einem elektronischen Beleg kann dies auch durch die Verbindung mit einem Datensatz mit Angaben zur Kontierung oder durch eine elektronische Verknüpfung (z. B. eindeutiger Index, Barcode) erfolgen. […]
+
+Rz. 71:
+> Die Zuordnung zwischen dem einzelnen Beleg und der dazugehörigen Grund(buch)aufzeichnung oder Buchung kann anhand von eindeutigen Zuordnungsmerkmalen (z. B. Index, Paginiernummer, Dokumenten-ID) und zusätzlichen Identifikationsmerkmalen für die Papierablage oder für die Such- und Filtermöglichkeit bei elektronischer Belegablage gewährleistet werden. Gehören zu einer Grund(buch)aufzeichnung oder Buchung mehrere Belege (z. B. Rechnung verweist für Menge und Art der gelieferten Gegenstände nur auf Lieferschein), bedarf es zusätzlicher Zuordnungs- und Identifikationsmerkmale für die Verknüpfung zwischen den Belegen und der Grund(buch)aufzeichnung oder Buchung.
+
+Rz. 108:
+> Das zum Einsatz kommende DV-Verfahren muss die Gewähr dafür bieten, dass alle Informationen (Programme und Datenbestände), die einmal in den Verarbeitungsprozess eingeführt werden (Beleg, Grundaufzeichnung, Buchung), nicht mehr unterdrückt oder ohne Kenntlichmachung überschrieben, gelöscht, geändert oder verfälscht werden können. Bereits in den Verarbeitungsprozess eingeführte Informationen (Beleg, Grundaufzeichnung, Buchung) dürfen nicht ohne Kenntlichmachung durch neue Daten ersetzt werden.
+
+Rz. 110 (excerpt):
+> Die Unveränderbarkeit der Daten, Datensätze, elektronischen Dokumente und elektronischen Unterlagen (vgl. Rzn. 3 bis 5) kann sowohl hardwaremäßig […] als auch softwaremäßig (z. B. Sicherungen, Sperren, Festschreibung, Löschmerker, automatische Protokollierung, Historisierungen, Versionierungen) als auch organisatorisch (z. B. mittels Zugriffsberechtigungskonzepten) gewährleistet werden. […]
+
+Rz. 111 (excerpt):
+> Spätere Änderungen sind ausschließlich so vorzunehmen, dass sowohl der ursprüngliche Inhalt als auch die Tatsache, dass Veränderungen vorgenommen wurden, erkennbar bleiben. […] Auch eine Änderungshistorie darf nicht nachträglich veränderbar sein.
+
+Rz. 117 (excerpt):
+> […] Bei elektronischen Unterlagen ist ihr Eingang, ihre Archivierung und ggf. Konvertierung sowie die weitere Verarbeitung zu protokollieren. […]
+
+What follows for the app (ADR 0033):
+- Attachments may be added after booking: nothing forbids a later Beleg, and Rz. 71 expects several Belege to one booking, linked to it.
+- Once its record is booked an attachment is never deleted or overwritten; a replacement is a new version that names the old one, which stays (Rz. 108, 111). Additions, replacements and deletions before booking are in the audit log, which can't be changed (Rz. 59, 111, 117).
+- An Aktennotiz is an Eigenbeleg (Rz. 61), so attachments are kept as Buchungsbelege (§ 147 Abs. 1 Nr. 4, 8 years) from the end of the year they were added (§ 147 Abs. 4), not before their record's year ends.
 
 ### E-invoices (as amended 14.07.2025)
 

@@ -102,6 +102,8 @@ pub struct Receipt {
     missing: BTreeMap<String, FieldError>,
     /// When its file was deleted after the retention period; the record stays.
     file_deleted_at: Option<i64>,
+    /// Further files it rests on, also added after booking; superseded ones included.
+    attachments: Vec<super::attachments::Attachment>,
     booked_at: Option<i64>,
     created_at: i64,
     updated_at: i64,
@@ -496,6 +498,7 @@ pub async fn find(db: &mut SqliteConnection, id: i64) -> Result<Receipt, ApiErro
         duplicate_of,
         missing,
         file_deleted_at: super::retention::deleted_at(db, &format!("receipt:{id}")).await?,
+        attachments: super::attachments::of(db, super::attachments::Parent::Receipt(id)).await?,
         booked_at: row.booked_at,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -735,6 +738,7 @@ pub async fn delete_receipt(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     let before = draft(&mut tx, id).await?;
+    crate::mirror::queue(&app, &mut tx, &format!("receipt:{id}")).await?;
     sqlx::query("DELETE FROM receipt WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -748,7 +752,6 @@ pub async fn delete_receipt(
         None,
     )
     .await?;
-    crate::mirror::queue(&app, &mut tx, &format!("receipt:{id}")).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

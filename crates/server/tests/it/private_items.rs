@@ -96,12 +96,18 @@ async fn a_private_laptop_books_its_business_share_against_private_deposits() {
     let pdf = app
         .multipart(
             &mut owner,
-            "PUT",
-            &format!("{path}/file"),
-            &[("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice")],
+            "POST",
+            &format!("{path}/attachments"),
+            &[
+                ("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice"),
+                ("label", None, b"Rechnung"),
+            ],
         )
         .await;
-    assert_eq!(body(pdf).await["file_name"], "rechnung.pdf");
+    let pdf = body(pdf).await;
+    assert_eq!(pdf[0]["file_name"], "rechnung.pdf");
+    let invoice = pdf[0]["id"].as_i64().unwrap();
+    common::backdate_attachment(&app, invoice, &format!("{first}-03-20")).await;
 
     let listing = app.ok(&mut owner, "GET", "/api/assets", json!({})).await;
     assert_eq!(listing["due"], json!([first, last]));
@@ -466,12 +472,16 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
     let response = app
         .multipart(
             &mut owner,
-            "PUT",
-            &format!("{path}/file"),
-            &[("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice")],
+            "POST",
+            &format!("{path}/attachments"),
+            &[
+                ("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice"),
+                ("label", None, b"Rechnung"),
+            ],
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
+    let attachment = body(response).await[0]["id"].clone();
     let paths = || {
         dav.files
             .lock()
@@ -484,7 +494,7 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
     assert_eq!(
         paths(),
         [format!(
-            "Private items/{first}-03-17 Laptop {}.pdf",
+            "Private items/{first}-03-17 Laptop {} - Rechnung {attachment}.pdf",
             item["id"]
         )]
     );
@@ -496,7 +506,7 @@ async fn the_invoice_of_a_private_item_reaches_the_mirror_and_leaves_with_the_it
     assert_eq!(
         paths(),
         [format!(
-            "Private items/{first}-03-17 Notebook {}.pdf",
+            "Private items/{first}-03-17 Notebook {} - Rechnung {attachment}.pdf",
             item["id"]
         )]
     );
@@ -530,12 +540,17 @@ async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_
     let response = app
         .multipart(
             &mut owner,
-            "PUT",
-            &format!("{path}/file"),
-            &[("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice")],
+            "POST",
+            &format!("{path}/attachments"),
+            &[
+                ("file", Some("rechnung.pdf"), b"%PDF-1.7 invoice"),
+                ("label", None, b"Rechnung"),
+            ],
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
+    let attachment = body(response).await[0]["id"].as_i64().unwrap();
+    common::backdate_attachment(&app, attachment, &format!("{first}-03-20")).await;
     for year in first..now {
         if year <= first + 3 {
             app.ok(
@@ -556,7 +571,7 @@ async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_
     }
 
     let retention = app.ok(&mut owner, "GET", "/api/retention", json!({})).await;
-    let subject = format!("private_item:{}", item["id"]);
+    let subject = format!("attachment:{attachment}");
     let listed: Vec<i64> = retention
         .as_array()
         .unwrap()
@@ -583,8 +598,8 @@ async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_
         .iter()
         .find(|i| i["subject"] == subject)
         .unwrap();
-    assert_eq!(listed["kind"], "private_item");
-    assert_eq!(listed["label"], "Laptop");
+    assert_eq!(listed["kind"], "attachment");
+    assert_eq!(listed["label"], "Laptop – Rechnung");
     assert_eq!(listed["deletable_from"], format!("{}-01-01", first + 12));
 
     app.ok(
@@ -596,23 +611,14 @@ async fn the_invoice_of_a_private_item_is_kept_until_the_last_year_it_documents_
     .await;
     let view =
         app.ok(&mut owner, "GET", "/api/assets", json!({})).await["private_items"][0].clone();
-    assert!(view["file_deleted_at"].is_i64(), "{view}");
+    assert!(view["attachments"][0]["file_deleted_at"].is_i64(), "{view}");
     let (code, error) = status(
         &app,
         &mut owner,
         "GET",
-        &format!("{path}/file"),
+        &format!("/api/attachments/{attachment}/file"),
         json!(null),
     )
     .await;
     assert_eq!(code, StatusCode::GONE, "{error}");
-    let response = app
-        .multipart(
-            &mut owner,
-            "PUT",
-            &format!("{path}/file"),
-            &[("file", Some("neu.pdf"), b"%PDF-1.7 other")],
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::GONE);
 }

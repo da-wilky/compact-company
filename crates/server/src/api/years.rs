@@ -353,21 +353,31 @@ async fn archive_files(
         let name = file_name(name.as_deref().unwrap_or("file"));
         files.push((format!("receipts/{id}-{name}"), stored(app, &file).await?));
     }
-    let invoices: Vec<(i64, String, Option<String>)> = sqlx::query_as(
-        "SELECT i.id, i.file, i.file_name FROM private_item i WHERE i.file IS NOT NULL
-         AND (EXISTS (SELECT 1 FROM posting p WHERE p.private_item_id = i.id
-                      AND p.date >= ?1 AND p.date <= ?2)
-              OR EXISTS (SELECT 1 FROM asset a WHERE a.private_item_id = i.id
-                         AND a.acquired >= ?1 AND a.acquired <= ?2)) ORDER BY i.id",
+    // under their record; one added after its record's year goes into the year it was added
+    let attachments: Vec<(i64, String, Option<String>, String)> = sqlx::query_as(
+        "SELECT a.id, a.file, a.file_name, CASE
+           WHEN a.receipt_id IS NOT NULL THEN 'receipt-' || a.receipt_id
+           WHEN a.asset_id IS NOT NULL THEN 'asset-' || a.asset_id
+           ELSE 'private-item-' || a.private_item_id END
+         FROM attachment a JOIN attachment_day d ON d.id = a.id
+         WHERE d.day >= ?1 AND d.day <= ?2
+           OR date(a.added_at, 'unixepoch') <= ?2 AND (
+             EXISTS (SELECT 1 FROM receipt r WHERE r.id = a.receipt_id AND r.status = 'booked'
+                     AND r.date >= ?1 AND r.date <= ?2)
+             OR EXISTS (SELECT 1 FROM posting p WHERE (p.private_item_id = a.private_item_id
+                        OR p.asset_id = a.asset_id) AND p.date >= ?1 AND p.date <= ?2)
+             OR EXISTS (SELECT 1 FROM asset s WHERE s.private_item_id = a.private_item_id
+                        AND s.acquired >= ?1 AND s.acquired <= ?2))
+         ORDER BY a.id",
     )
     .bind(&from)
     .bind(&to)
     .fetch_all(&mut *db)
     .await?;
-    for (id, file, name) in invoices {
+    for (id, file, name, record) in attachments {
         let name = file_name(name.as_deref().unwrap_or("file"));
         files.push((
-            format!("private-items/{id}-{name}"),
+            format!("attachments/{record}/{id}-{name}"),
             stored(app, &file).await?,
         ));
     }

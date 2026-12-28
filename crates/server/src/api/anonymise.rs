@@ -280,6 +280,8 @@ pub async fn anonymise_year(
          FROM receipt WHERE coalesce(date, date(created_at, 'unixepoch')) BETWEEN ?1 AND ?2)",
         "UPDATE document_line SET description = ?3 WHERE document_id IN (SELECT id
          FROM document WHERE status = 'issued' AND issue_date BETWEEN ?1 AND ?2)",
+        "UPDATE attachment SET label = ?3, file_name = NULL
+         WHERE id IN (SELECT id FROM attachment_day WHERE day BETWEEN ?1 AND ?2)",
     ] {
         sqlx::query(sql)
             .bind(&from)

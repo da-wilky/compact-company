@@ -69,6 +69,8 @@ pub enum ErrorCode {
     HasAsset,
     AssetBooked,
     PrivateItemBooked,
+    AttachmentKept,
+    AttachmentReplaced,
     DepreciationDue,
     HasInvoices,
     FinalInvoiceSettled,
@@ -145,6 +147,8 @@ impl ErrorCode {
         Self::HasAsset,
         Self::AssetBooked,
         Self::PrivateItemBooked,
+        Self::AttachmentKept,
+        Self::AttachmentReplaced,
         Self::DepreciationDue,
         Self::HasInvoices,
         Self::FinalInvoiceSettled,
@@ -206,6 +210,8 @@ impl ErrorCode {
             | Self::HasAsset
             | Self::AssetBooked
             | Self::PrivateItemBooked
+            | Self::AttachmentKept
+            | Self::AttachmentReplaced
             | Self::DepreciationDue
             | Self::HasInvoices
             | Self::FinalInvoiceSettled

@@ -67,8 +67,8 @@ pub enum ItemKind {
     AcceptanceReport,
     Dunning,
     Receipt,
-    /// The invoice of a private item.
-    PrivateItem,
+    /// A further file of a receipt, fixed asset or private item.
+    Attachment,
     BankStatement,
 }
 
@@ -171,13 +171,25 @@ struct ReceiptRow {
 }
 
 #[derive(sqlx::FromRow)]
-struct PrivateItemRow {
+struct AttachmentRow {
     id: i64,
     file: String,
-    name: String,
-    acquired: String,
+    label: String,
+    day: String,
+    record: Option<String>,
     asset: Option<String>,
     disposed: Option<String>,
+}
+
+/// An asset still in the register, or disposed of fewer than 8 years ago, keeps what documents it.
+fn asset_hold(asset: Option<String>, disposed: Option<&str>, today: Date) -> Option<Hold> {
+    asset
+        .filter(|_| {
+            disposed
+                .and_then(|d| d.parse::<Date>().ok())
+                .is_none_or(|d| Class::BookingDocument.deletable_from(d.year()) > today)
+        })
+        .map(Hold::Asset)
 }
 
 pub(super) async fn deleted_at(
@@ -294,14 +306,8 @@ pub(super) async fn items(
         .bind(id)
         .fetch_optional(&mut *db)
         .await?;
-        let held = asset
-            .filter(|(_, disposed)| {
-                disposed
-                    .as_deref()
-                    .and_then(|d| d.parse::<Date>().ok())
-                    .is_none_or(|d| Class::BookingDocument.deletable_from(d.year()) > today)
-            })
-            .map(|(name, _)| Hold::Asset(name));
+        let held =
+            asset.and_then(|(name, disposed)| asset_hold(Some(name), disposed.as_deref(), today));
         let label = [supplier, number]
             .into_iter()
             .flatten()
@@ -320,39 +326,46 @@ pub(super) async fn items(
         });
     }
 
-    // kept until the period of the last year it documents ends
-    let invoices: Vec<PrivateItemRow> = sqlx::query_as(
-        "SELECT i.id, i.file, i.name, i.acquired, a.name AS asset, a.disposed,
-         max(coalesce((SELECT max(p.date) FROM posting p WHERE p.private_item_id = i.id), ''),
-             coalesce(a.acquired, '')) AS last
-         FROM private_item i LEFT JOIN asset a ON a.private_item_id = i.id
-         WHERE i.file IS NOT NULL AND last >= ? AND last <= ? ORDER BY i.acquired, i.id",
+    // in the later of its record's year and the year it was added; held while the asset it
+    // documents is
+    let attachments: Vec<AttachmentRow> = sqlx::query_as(
+        "SELECT a.id, a.file, a.label, d.day,
+         CASE WHEN a.receipt_id IS NOT NULL THEN (SELECT trim(coalesce(s.name, '') || ' '
+                  || coalesce(r.number, '')) FROM receipt r
+                  LEFT JOIN supplier s ON s.id = r.supplier_id WHERE r.id = a.receipt_id)
+              WHEN a.asset_id IS NOT NULL THEN (SELECT name FROM asset WHERE id = a.asset_id)
+              ELSE (SELECT name FROM private_item WHERE id = a.private_item_id) END AS record,
+         h.name AS asset, h.disposed
+         FROM attachment a JOIN attachment_day d ON d.id = a.id
+         LEFT JOIN asset h ON h.id = CASE
+           WHEN a.receipt_id IS NOT NULL THEN (SELECT s.id FROM asset s
+             JOIN receipt_line l ON l.id = s.receipt_line_id WHERE l.receipt_id = a.receipt_id
+             ORDER BY s.disposed IS NOT NULL, s.disposed DESC LIMIT 1)
+           WHEN a.asset_id IS NOT NULL THEN a.asset_id
+           ELSE (SELECT s.id FROM asset s WHERE s.private_item_id = a.private_item_id) END
+         WHERE d.day >= ? AND d.day <= ? ORDER BY d.day, a.id",
     )
     .bind(&from)
     .bind(&to)
     .fetch_all(&mut *db)
     .await?;
-    for i in invoices {
-        let subject = format!("private_item:{}", i.id);
-        let held = i
-            .asset
-            .filter(|_| {
-                i.disposed
-                    .as_deref()
-                    .and_then(|d| d.parse::<Date>().ok())
-                    .is_none_or(|d| Class::BookingDocument.deletable_from(d.year()) > today)
-            })
-            .map(Hold::Asset);
+    for a in attachments {
+        let subject = super::attachments::subject(a.id);
+        let held = asset_hold(a.asset, a.disposed.as_deref(), today);
         items.push(Item {
             deleted_at: deleted_at(db, &subject).await?,
             subject,
-            kind: ItemKind::PrivateItem,
-            label: i.name,
-            date: i.acquired,
+            kind: ItemKind::Attachment,
+            label: [a.record.unwrap_or_default(), a.label]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" – "),
+            date: a.day,
             class: Class::BookingDocument,
             deletable_from: Class::BookingDocument.deletable_from(year).to_string(),
             held,
-            hashes: vec![i.file],
+            hashes: vec![a.file],
         });
     }
 

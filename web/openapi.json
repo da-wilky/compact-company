@@ -490,6 +490,59 @@
         }
       }
     },
+    "/api/assets/{id}/attachments": {
+      "post": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Attaches a file to a fixed asset, such as the terms its useful life rests on.",
+        "operationId": "add_asset_attachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/assets/{id}/dispose": {
       "post": {
         "tags": [
@@ -555,6 +608,146 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Assignee"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attachments/{id}": {
+      "delete": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Deletes an attachment added by mistake, with the versions it replaced, while nothing of its\nrecord is booked.",
+        "operationId": "delete_attachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attachments/{id}/file": {
+      "get": {
+        "tags": [
+          "books"
+        ],
+        "operationId": "attachment_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attachments/{id}/replace": {
+      "post": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Supersedes an attachment with a new file; the old one stays, marked as replaced.",
+        "operationId": "replace_attachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
                   }
                 }
               }
@@ -3615,56 +3808,13 @@
         }
       }
     },
-    "/api/private-items/{id}/file": {
-      "get": {
+    "/api/private-items/{id}/attachments": {
+      "post": {
         "tags": [
           "books"
         ],
-        "summary": "The attached invoice.",
-        "operationId": "private_item_file",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "books"
-        ],
-        "summary": "Attaches the invoice of the purchase as proof, until a year of the item is booked.",
-        "operationId": "put_private_item_file",
+        "summary": "Attaches a file to a private item, such as its invoice or a memo on its business use.",
+        "operationId": "add_private_item_attachment",
         "parameters": [
           {
             "name": "id",
@@ -3680,7 +3830,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/InvoiceUpload"
+                "$ref": "#/components/schemas/AttachmentUpload"
               }
             }
           },
@@ -3691,7 +3841,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrivateItemView"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
                 }
               }
             }
@@ -4245,6 +4398,59 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/receipts/{id}/attachments": {
+      "post": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Attaches a file to a receipt, also once it is booked.",
+        "operationId": "add_receipt_attachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            }
+          },
           "default": {
             "content": {
               "application/json": {
@@ -7038,9 +7244,17 @@
             "type": "object",
             "required": [
               "schedule",
-              "booked"
+              "booked",
+              "attachments"
             ],
             "properties": {
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Attachment"
+                },
+                "description": "Further files it rests on, such as the terms behind its useful life; superseded ones\nincluded."
+              },
               "booked": {
                 "type": "boolean",
                 "description": "Once anything is booked only the name changes."
@@ -7113,6 +7327,94 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "Attachment": {
+        "type": "object",
+        "description": "A further file a receipt, fixed asset or private item rests on (ADR 0033).",
+        "required": [
+          "id",
+          "label",
+          "file_type",
+          "added_at"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "added_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "None for an invoice moved over from its private item with no upload in the audit log."
+          },
+          "file_deleted_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When its file was deleted after the retention period."
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "replaced_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The attachment that superseded this one; a superseded one stays."
+          },
+          "replaces": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The attachment this one superseded."
+          }
+        }
+      },
+      "AttachmentUpload": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "binary",
+              "minimum": 0
+            },
+            "description": "A PDF or a photo (JPEG, PNG, WebP).",
+            "contentMediaType": "application/octet-stream"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is, such as \"Aktennotiz zur Nutzung\" or \"AGB des Anbieters\"; when replacing,\nthe old label unless given."
           }
         }
       },
@@ -9745,6 +10047,8 @@
           "has_asset",
           "asset_booked",
           "private_item_booked",
+          "attachment_kept",
+          "attachment_replaced",
           "depreciation_due",
           "has_invoices",
           "final_invoice_settled",
@@ -10299,24 +10603,6 @@
           "partial",
           "final"
         ]
-      },
-      "InvoiceUpload": {
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "properties": {
-          "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
-            "description": "The invoice of the purchase as PDF or image.",
-            "contentMediaType": "application/octet-stream"
-          }
-        }
       },
       "Kind": {
         "type": "string",
@@ -11475,12 +11761,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "file_name": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -11555,20 +11835,20 @@
             "type": "object",
             "required": [
               "schedule",
-              "booked"
+              "booked",
+              "attachments"
             ],
             "properties": {
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Attachment"
+                },
+                "description": "The invoice and other files it rests on, superseded ones included."
+              },
               "booked": {
                 "type": "boolean",
                 "description": "Once a year is booked, its months and the item's purchase stay as they are."
-              },
-              "file_deleted_at": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int64",
-                "description": "When its invoice was deleted after the retention period; the item stays."
               },
               "schedule": {
                 "type": "array",
@@ -11875,6 +12155,7 @@
           "payments",
           "reversed",
           "missing",
+          "attachments",
           "created_at",
           "updated_at"
         ],
@@ -11886,6 +12167,13 @@
             ],
             "format": "int64",
             "description": "For a booked receipt: what is still owed, in the minor unit of its currency."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "Further files it rests on, also added after booking; superseded ones included."
           },
           "booked_at": {
             "type": [
@@ -12878,7 +13166,7 @@
           "acceptance_report",
           "dunning",
           "receipt",
-          "private_item",
+          "attachment",
           "bank_statement"
         ]
       },

@@ -653,3 +653,27 @@ pub async fn backdate(app: &TestApp, id: i64, date: &str) {
         .await
         .unwrap();
 }
+
+/// Moves an attachment's upload into an earlier year, which adding one never does.
+pub async fn backdate_attachment(app: &TestApp, id: i64, date: &str) {
+    let db = &mut *app.app.db.acquire().await.unwrap();
+    let trigger: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE name = 'attachment_fixed'")
+            .fetch_one(&mut *db)
+            .await
+            .unwrap();
+    sqlx::query("DROP TRIGGER attachment_fixed")
+        .execute(&mut *db)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE attachment SET added_at = unixepoch(?1) WHERE id = ?2")
+        .bind(date)
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(trigger))
+        .execute(&mut *db)
+        .await
+        .unwrap();
+}
