@@ -10,6 +10,7 @@ use crate::App;
 pub mod activities;
 pub mod anonymise;
 pub mod assets;
+pub mod attachments;
 pub mod audit;
 pub mod bank;
 pub mod billing;
@@ -174,10 +175,16 @@ pub fn routes() -> OpenApiRouter<Arc<App>> {
             private_items::put_private_item,
             private_items::delete_private_item
         ))
-        .routes(routes!(
-            private_items::put_private_item_file,
-            private_items::private_item_file
-        ))
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(attachments::add_receipt_attachment))
+                .routes(routes!(attachments::add_asset_attachment))
+                .routes(routes!(attachments::add_private_item_attachment))
+                .routes(routes!(attachments::replace_attachment))
+                .layer(DefaultBodyLimit::max(25 << 20)),
+        )
+        .routes(routes!(attachments::delete_attachment))
+        .routes(routes!(attachments::attachment_file))
         .routes(routes!(
             suppliers::list_suppliers,
             suppliers::create_supplier

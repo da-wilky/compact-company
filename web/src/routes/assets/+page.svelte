@@ -1,12 +1,13 @@
 <script lang="ts">
 	import Hint from '#lib/components/Hint.svelte';
 	import { page } from '$app/state';
-	import { api, call, upload, type ApiError, type Schemas } from '#lib/api/index.ts';
+	import { api, call, type ApiError, type Schemas } from '#lib/api/index.ts';
+	import Attachments from '#lib/components/Attachments.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
-	import { formatDay, isoDay, today } from '#lib/dates.ts';
+	import { formatDay, today } from '#lib/dates.ts';
 	import { confirm } from '#lib/confirm.svelte.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { formatMoney, parseMoney } from '#lib/money.ts';
@@ -241,7 +242,6 @@
 	let pCost = $state('');
 	let pLife = $state('3');
 	let pShares = $state<{ month: string; percent: string }[]>([]);
-	let pFile = $state<File>();
 	let privateError = $state<ApiError>();
 
 	function editPrivate(item?: Schemas['PrivateItemView']) {
@@ -251,7 +251,6 @@
 		pCost = item ? (item.cost / 100).toFixed(2).replace('.', ',') : '';
 		pLife = String(item?.life_years ?? 3);
 		pShares = item?.shares.map((s) => ({ month: s.month, percent: String(s.percent) })) ?? [{ month: '', percent: '' }];
-		pFile = undefined;
 		privateError = undefined;
 		privateOpen = true;
 	}
@@ -270,15 +269,6 @@
 			: await call(api.POST('/api/private-items', { body }));
 		privateError = result.error;
 		if (!result.data) return;
-		if (pFile) {
-			const form = new FormData();
-			form.append('file', pFile);
-			const sent = await upload<Schemas['PrivateItemView']>('PUT', `/api/private-items/${result.data.id}/file`, form);
-			privateError = sent.error;
-			// saved without the invoice: edit it again to attach one
-			privateEditing = result.data;
-			if (sent.error) return load();
-		}
 		privateOpen = false;
 		toast(t('app.saved'));
 		await load();
@@ -384,6 +374,16 @@
 									</dd>
 								</div>
 							</dl>
+							<div class="stack attached">
+								<h3>{t('attachments.title')}</h3>
+								<Attachments
+									attachments={asset.attachments}
+									path="/api/assets/{asset.id}/attachments"
+									editable={owner}
+									booked={asset.booked}
+									onchange={(list) => (asset.attachments = list)}
+								/>
+							</div>
 							<table class="schedule">
 								<thead>
 									<tr>
@@ -447,17 +447,17 @@
 											: t('private.no_share')}
 									</dd>
 								</div>
-								{#if item.file_name}
-									<div>
-										<dt>{t('private.invoice')}</dt>
-										{#if item.file_deleted_at}
-											<dd class="muted">{t('retention.file_deleted', { date: formatDay(isoDay(new Date(item.file_deleted_at * 1000)), { dateStyle: 'medium' }) })}</dd>
-										{:else}
-											<dd><a href="/api/private-items/{item.id}/file" target="_blank" rel="noopener">{item.file_name}</a></dd>
-										{/if}
-									</div>
-								{/if}
 							</dl>
+							<div class="stack attached">
+								<h3>{t('attachments.title')}</h3>
+								<Attachments
+									attachments={item.attachments}
+									path="/api/private-items/{item.id}/attachments"
+									editable={owner}
+									booked={item.booked}
+									onchange={(list) => (item.attachments = list)}
+								/>
+							</div>
 							<table class="schedule">
 								<thead>
 									<tr>
@@ -674,14 +674,6 @@
 			{#if privateError?.fields?.shares}<p class="alert" role="alert">{t('private.shares_invalid')}</p>{/if}
 			<small class="muted">{t('private.shares_note')}</small>
 		</fieldset>
-		<Field label={t('private.invoice')} error={privateError?.fields?.file} note={t('private.invoice_note')}>
-			<input
-				type="file"
-				accept="application/pdf,image/jpeg,image/png,image/webp"
-				disabled={privateEditing?.booked}
-				onchange={(e) => (pFile = (e.currentTarget as HTMLInputElement).files?.[0])}
-			/>
-		</Field>
 		{#if privateError}<p class="alert" role="alert">{t(privateError.message)}</p>{/if}
 		<div><button class="primary">{t('app.save')}</button></div>
 	</form>
@@ -751,6 +743,14 @@
 	.facts dd {
 		margin: 0;
 		overflow-wrap: anywhere;
+	}
+	.attached {
+		margin: 0 0 0.75rem;
+		gap: 0.5rem;
+	}
+	.attached h3 {
+		margin: 0;
+		font-size: 0.875rem;
 	}
 	.schedule {
 		width: 100%;

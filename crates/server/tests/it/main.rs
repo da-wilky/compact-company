@@ -2,6 +2,7 @@
 
 mod anonymise;
 mod assets;
+mod attachments;
 mod audit;
 mod auth;
 mod backup;

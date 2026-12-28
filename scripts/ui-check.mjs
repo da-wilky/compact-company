@@ -483,7 +483,7 @@ try {
 			{ account_id: account('1200'), amount: -210000 }
 		]
 	});
-	await api('POST', '/api/assets', {
+	const thinkpad = await api('POST', '/api/assets', {
 		name: 'Laptop ThinkPad X1',
 		kind: 'office',
 		method: 'straight_line',
@@ -492,7 +492,7 @@ try {
 		acquired: '2024-11-15',
 		cost: 180000
 	});
-	await api('POST', '/api/private-items', {
+	const laptopPrivate = await api('POST', '/api/private-items', {
 		name: 'Laptop privat',
 		acquired: '2026-03-17',
 		cost: 144000,
@@ -510,6 +510,20 @@ try {
 		acquired: '2024-11-15',
 		cost: 30000
 	});
+	// attachments: a private item's invoice and memo, an asset's terms in a corrected version, a receipt's offer
+	const attach = (path, name, label) =>
+		evaluate(`(async () => {
+			const { csrf_token } = await (await fetch('/api/session')).json();
+			const form = new FormData();
+			form.append('file', new Blob(['%PDF-1.4 ${name}'], { type: 'application/pdf' }), '${name}');
+			if (${JSON.stringify(label)} !== null) form.append('label', ${JSON.stringify(label)});
+			return (await fetch('${path}', { method: 'POST', body: form, headers: { 'x-csrf-token': csrf_token } })).json();
+		})()`);
+	await attach(`/api/private-items/${laptopPrivate.id}/attachments`, 'rechnung.pdf', 'Rechnung');
+	await attach(`/api/private-items/${laptopPrivate.id}/attachments`, 'aktennotiz.pdf', 'Aktennotiz zur Aufteilung der Nutzung');
+	const terms = await attach(`/api/assets/${thinkpad.id}/attachments`, 'garantie.pdf', 'Garantiebedingungen des Herstellers');
+	await attach(`/api/attachments/${terms[0].id}/replace`, 'garantie-2.pdf', null);
+	await attach(`/api/receipts/${hosting.id}/attachments`, 'leistung.pdf', 'Leistungsbeschreibung');
 	await api('POST', `/api/documents/${quote.id}/outcome`, { outcome: 'accepted' });
 	const partial = await api('POST', `/api/documents/${quote.id}/follow-up`, { kind: 'invoice', invoice_type: 'partial', percent: '30' });
 	const issuedPartial = await api('POST', `/api/documents/${partial.id}/issue`);
@@ -644,6 +658,14 @@ try {
 	await screen('assets-contribute', `${origin}/assets?private`, async () => {
 		await until('the private items', () => evaluate("!!document.querySelector('.assets .head button')"));
 		await click('.assets .head button:nth-child(2)');
+	});
+	await screen('assets-private-attach', `${origin}/assets?private`, async () => {
+		await until('the private items', () => evaluate("!!document.querySelector('.attached .stack > div > button')"));
+		await click('.attached .stack > div > button');
+	});
+	await screen('assets-earlier', `${origin}/assets`, async () => {
+		await until('the assets', () => evaluate("!!document.querySelector('.attached [aria-expanded]')"));
+		await click('.attached [aria-expanded]');
 	});
 	await screen('todos-board', `${origin}/todos`, () => evaluate("localStorage.setItem('todos.view', 'board')"));
 	await screen('todos-list', `${origin}/todos`, async () => {

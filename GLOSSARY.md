@@ -210,6 +210,14 @@ An open item, or a todo not yet done, whose due date has passed.
 A document from a supplier for something the business paid or owes, such as a supplier's invoice or a ticket.
 _Avoid_: Expense, bill, voucher
 
+**Attachment** (de: Anhang):
+A further file with a label that a receipt, fixed asset or private item rests on, such as a contract, a memo on the business use, terms of service behind a useful life or a guest list; it may be added after booking and is kept like a booking document.
+_Avoid_: Nachweis (clashes with Stundennachweis), document (that is what the business issues), file
+
+**Superseded attachment** (de: ersetzte Fassung):
+An attachment replaced by a new version; it stays, readable and marked as replaced, since a booked record's attachment is never deleted.
+_Avoid_: Old file, overwritten attachment
+
 **Journal** (de: Journal):
 The complete, append-only record of every posting, in order.
 _Avoid_: Ledger, log
@@ -357,7 +365,7 @@ How long a record must be kept: 10 years for books and year-end archives, 8 for 
 _Avoid_: Storage period, Löschfrist
 
 **Booking document** (de: Buchungsbeleg):
-A record a posting rests on: an invoice issued or received, a receipt, a bank statement; kept 8 years.
+A record a posting rests on: an invoice issued or received, a receipt, a bank statement, an attachment; kept 8 years.
 
 **Business letter** (de: Handelsbrief):
 A document that prepares or settles a deal without being booked, such as a quote or a dunning letter; kept 6 years.

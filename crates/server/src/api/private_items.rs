@@ -1,23 +1,19 @@
 use std::sync::Arc;
 
-use axum::{
-    extract::{Multipart, State, multipart::MultipartRejection},
-    http::{StatusCode, header},
-    response::{IntoResponse, Response},
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use utoipa::ToSchema;
 
 use super::{
+    attachments::{self, Attachment, Parent},
     books::started,
     error::{ApiError, ErrorCode, FieldError, Json, Path},
-    input::{Check, field_error},
-    receipts::{MAX_FILE, sniff},
+    input::Check,
 };
 use crate::{
     App, audit,
-    auth::{Auth, OwnerOnly, OwnerOrAccountant, now},
+    auth::{Auth, OwnerOnly, now},
     private_items::{self, MAX_PERCENT, PrivateItem, Share, month_index},
 };
 
@@ -38,8 +34,8 @@ pub struct PrivateItemView {
     schedule: Vec<PrivateYear>,
     /// Once a year is booked, its months and the item's purchase stay as they are.
     booked: bool,
-    /// When its invoice was deleted after the retention period; the item stays.
-    file_deleted_at: Option<i64>,
+    /// The invoice and other files it rests on, superseded ones included.
+    attachments: Vec<Attachment>,
 }
 
 pub(super) async fn view(
@@ -59,7 +55,7 @@ pub(super) async fn view(
     Ok(PrivateItemView {
         schedule,
         booked: !booked.is_empty(),
-        file_deleted_at: super::retention::deleted_at(db, &subject(item.id)).await?,
+        attachments: attachments::of(db, Parent::PrivateItem(item.id)).await?,
         item,
     })
 }
@@ -124,9 +120,6 @@ async fn fields(
         acquired,
         cost,
         life_years,
-        file: before.and_then(|b| b.file.clone()),
-        file_name: before.and_then(|b| b.file_name.clone()),
-        file_type: before.and_then(|b| b.file_type.clone()),
         contributed: before.and_then(|b| b.contributed.clone()),
         created_at: before.map_or(0, |b| b.created_at),
         updated_at: before.map_or(0, |b| b.updated_at),
@@ -300,6 +293,7 @@ pub async fn delete_private_item(
     if postings(&mut tx, id).await? > 0 {
         return Err(ApiError::new(ErrorCode::PrivateItemBooked));
     }
+    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
     sqlx::query("DELETE FROM private_item WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -313,117 +307,6 @@ pub async fn delete_private_item(
         None,
     )
     .await?;
-    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[derive(ToSchema)]
-#[expect(
-    dead_code,
-    reason = "describes the multipart body for the OpenAPI document"
-)]
-pub struct InvoiceUpload {
-    /// The invoice of the purchase as PDF or image.
-    #[schema(format = Binary, content_media_type = "application/octet-stream")]
-    file: Vec<u8>,
-}
-
-/// Attaches the invoice of the purchase as proof, until a year of the item is booked.
-#[utoipa::path(put, path = "/private-items/{id}/file", tag = "books",
-    params(("id" = i64, Path)),
-    request_body(content_type = "multipart/form-data", content = InvoiceUpload),
-    responses((status = OK, body = PrivateItemView), (status = "default", body = ApiError)))]
-pub async fn put_private_item_file(
-    State(app): State<Arc<App>>,
-    auth: Auth<OwnerOnly>,
-    Path(id): Path<i64>,
-    multipart: Result<Multipart, MultipartRejection>,
-) -> Result<Json<PrivateItemView>, ApiError> {
-    fn malformed(_: impl std::fmt::Display) -> ApiError {
-        ApiError::new(ErrorCode::MalformedRequest)
-    }
-    let mut multipart = multipart.map_err(malformed)?;
-    let mut file = None;
-    while let Some(field) = multipart.next_field().await.map_err(malformed)? {
-        if field.name() == Some("file") {
-            let name = field
-                .file_name()
-                .map(|n| n.chars().take(200).collect::<String>());
-            file = Some((name, field.bytes().await.map_err(malformed)?));
-        }
-    }
-    let (name, bytes) = file.ok_or_else(|| field_error("file", FieldError::Required))?;
-    if bytes.len() > MAX_FILE {
-        return Err(field_error("file", FieldError::TooLong));
-    }
-    let kind = sniff(&bytes)
-        .filter(|k| *k != "application/xml")
-        .ok_or_else(|| field_error("file", FieldError::InvalidFormat))?;
-    let hash = app.files.put(bytes).await.map_err(ApiError::internal)?;
-    let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
-    let before = find(&mut tx, id).await?;
-    super::retention::kept(&mut tx, &subject(id)).await?;
-    if postings(&mut tx, id).await? > 0 {
-        return Err(ApiError::new(ErrorCode::PrivateItemBooked));
-    }
-    sqlx::query(
-        "UPDATE private_item SET file = ?, file_name = ?, file_type = ?, updated_at = ?
-         WHERE id = ?",
-    )
-    .bind(hash.to_string())
-    .bind(&name)
-    .bind(kind)
-    .bind(now())
-    .bind(id)
-    .execute(&mut *tx)
-    .await?;
-    audit::record(
-        &mut tx,
-        auth.user.id,
-        "private_item.file",
-        &subject(id),
-        before.file.map(|f| serde_json::json!({ "file": f })),
-        Some(serde_json::json!({ "file": hash.to_string(), "file_name": name })),
-    )
-    .await?;
-    crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
-    let item = find(&mut tx, id).await?;
-    let view = view(&mut tx, item).await?;
-    tx.commit().await?;
-    Ok(Json(view))
-}
-
-/// The attached invoice.
-#[utoipa::path(get, path = "/private-items/{id}/file", tag = "books", params(("id" = i64, Path)),
-    responses((status = OK, content_type = "application/octet-stream", body = Vec<u8>),
-        (status = "default", body = ApiError)))]
-pub async fn private_item_file(
-    State(app): State<Arc<App>>,
-    _: Auth<OwnerOrAccountant>,
-    Path(id): Path<i64>,
-) -> Result<Response, ApiError> {
-    let mut db = app.db.acquire().await?;
-    let item = find(&mut db, id).await?;
-    super::retention::kept(&mut db, &subject(id)).await?;
-    drop(db);
-    let (Some(hash), Some(kind)) = (item.file, item.file_type) else {
-        return Err(ApiError::new(ErrorCode::NotFound));
-    };
-    let bytes = app
-        .files
-        .get(hash.parse().map_err(ApiError::internal)?)
-        .await
-        .map_err(ApiError::internal)?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, kind),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("inline; filename=\"private-item-{id}\""),
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
 }

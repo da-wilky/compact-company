@@ -30,11 +30,6 @@ pub struct PrivateItem {
     /// EUR cents.
     pub cost: i64,
     pub life_years: i16,
-    #[serde(skip)]
-    pub file: Option<String>,
-    pub file_name: Option<String>,
-    #[serde(skip)]
-    pub file_type: Option<String>,
     /// ISO date it was contributed as a fixed asset; its Nutzungseinlage ends the month before.
     pub contributed: Option<String>,
     pub created_at: i64,
@@ -245,9 +240,6 @@ mod tests {
             acquired: acquired.to_owned(),
             cost,
             life_years,
-            file: None,
-            file_name: None,
-            file_type: None,
             contributed: None,
             created_at: 0,
             updated_at: 0,

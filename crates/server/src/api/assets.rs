@@ -44,6 +44,9 @@ pub struct AssetView {
     schedule: Vec<ScheduleYear>,
     /// Once anything is booked only the name changes.
     booked: bool,
+    /// Further files it rests on, such as the terms behind its useful life; superseded ones
+    /// included.
+    attachments: Vec<super::attachments::Attachment>,
 }
 
 /// A booked receipt's line on a fixed-asset account that no asset comes from yet.
@@ -93,6 +96,8 @@ async fn view(db: &mut SqliteConnection, asset: Asset) -> Result<AssetView, ApiE
         receipt_id,
         schedule,
         booked: !booked.is_empty(),
+        attachments: super::attachments::of(db, super::attachments::Parent::Asset(asset.id))
+            .await?,
         asset,
     })
 }
@@ -521,6 +526,7 @@ pub async fn put_asset(
         .await?;
     }
     let view = view(&mut tx, after).await?;
+    crate::mirror::queue(&app, &mut tx, &format!("asset:{id}")).await?;
     tx.commit().await?;
     Ok(Json(view))
 }
@@ -545,6 +551,7 @@ pub async fn delete_asset(
     if postings(&mut tx, id).await? > 0 {
         return Err(ApiError::new(ErrorCode::AssetBooked));
     }
+    crate::mirror::queue(&app, &mut tx, &format!("asset:{id}")).await?;
     sqlx::query("DELETE FROM asset WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
