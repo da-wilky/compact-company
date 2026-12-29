@@ -5,6 +5,6 @@ Done when: no visible native file input remains; selects and date/time/month fie
 - [x] FileInput component (styled button + chosen file names, app language) used in Attachments and Layouts
 - [x] selects: custom chevron in theme.css
 - [x] date/time/month: styled picker indicator and value alignment in theme.css
-- [ ] ui-check screen for the open attachment form and the layout upload dialog; review screenshots
+- [x] ui-check screen for the open attachment form and the layout upload dialog; review screenshots
 ## Decisions
 ## Follow-ups

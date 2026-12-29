@@ -562,6 +562,7 @@ try {
 	await screen('activities', `${origin}/activities`);
 	await screen('statuses', `${origin}/statuses`);
 	await screen('layouts', `${origin}/layouts`);
+	await screen('layouts-upload', `${origin}/layouts`, () => click('.page-head button.primary'));
 	await screen('snippets', `${origin}/snippets`);
 	await screen('documents', `${origin}/documents`);
 	await screen('document-draft', `${origin}/documents/${invoice.id}`);
@@ -674,6 +675,7 @@ try {
 	});
 	await screen('todo', `${origin}/todos/${todos[3].id}`);
 	await screen('time', `${origin}/time`);
+	await screen('time-entry', `${origin}/time`, () => click('.actions button:not(.primary)'));
 	await screen('timers', `${origin}/time`, () => click('.timer-bar'), ['phone']);
 
 	// drags a card for real: with the mouse on a desktop board, by long press and holding it at
