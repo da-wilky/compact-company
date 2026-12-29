@@ -2,6 +2,7 @@
 	import { api, call, upload, type ApiError, type Schemas } from '#lib/api/index.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import FileInput from '#lib/components/FileInput.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { kindLabel, kinds, type Kind } from '#lib/documents.ts';
 	import { confirm } from '#lib/confirm.svelte.ts';
@@ -270,14 +271,14 @@
 			error={uploadError?.fields?.source}
 			note={editing ? t('layouts.source_keep') : undefined}
 		>
-			<input type="file" accept=".typ" bind:files={source} />
+			<FileInput accept=".typ" bind:files={source} />
 		</Field>
 		<Field
 			label={t('layouts.files')}
 			error={uploadError?.fields?.files}
 			note={t(editing ? 'layouts.files_keep' : 'layouts.files_hint')}
 		>
-			<input type="file" multiple bind:files />
+			<FileInput multiple bind:files />
 		</Field>
 		{#if uploadError}
 			<div class="alert" role="alert">
