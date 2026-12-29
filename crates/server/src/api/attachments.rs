@@ -84,6 +84,33 @@ impl Parent {
     }
 }
 
+/// Logs each attachment that goes with its record when the record is deleted.
+pub(super) async fn record_cascade(
+    db: &mut SqliteConnection,
+    user_id: i64,
+    parent: Parent,
+) -> Result<(), sqlx::Error> {
+    let (column, id) = parent.column();
+    let sql = format!("SELECT id, label, file FROM attachment WHERE {column} = ? ORDER BY id");
+    let rows: Vec<(i64, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .fetch_all(&mut *db)
+        .await?;
+    for (attachment, label, file) in rows {
+        let before = serde_json::json!({ "attachment": attachment, "label": label, "file": file });
+        audit::record(
+            db,
+            user_id,
+            "attachment.delete",
+            &parent.subject(),
+            Some(before),
+            None,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 pub fn subject(id: i64) -> String {
     format!("attachment:{id}")
 }

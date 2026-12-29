@@ -433,7 +433,7 @@ async fn wanted(
             let record = match (a.receipt_id, a.asset_id, a.private_item_id) {
                 (Some(receipt), _, _) => receipt_name(&mut db, receipt, language).await?,
                 (_, Some(asset), _) => sqlx::query_scalar(
-                    "SELECT acquired || ' ' || name || ' ' || id FROM asset WHERE id = ?",
+                    "SELECT acquired || ' ' || substr(name, 1, 60) || ' ' || id FROM asset WHERE id = ?",
                 )
                 .bind(asset)
                 .fetch_optional(&mut *db)
@@ -445,7 +445,7 @@ async fn wanted(
                     )
                 }),
                 (_, _, Some(item)) => sqlx::query_scalar(
-                    "SELECT acquired || ' ' || name || ' ' || id FROM private_item WHERE id = ?",
+                    "SELECT acquired || ' ' || substr(name, 1, 60) || ' ' || id FROM private_item WHERE id = ?",
                 )
                 .bind(item)
                 .fetch_optional(&mut *db)
@@ -463,7 +463,9 @@ async fn wanted(
                     String::new()
                 };
                 let ext = extension(a.file_name.as_deref(), Some(&a.file_type));
-                let file = name(&format!("{base} - {} {id}{replaced}", a.label));
+                // Labels and names are up to 200 characters; a file name is at most 255 bytes.
+                let label: String = a.label.chars().take(60).collect();
+                let file = name(&format!("{base} - {label} {id}{replaced}"));
                 add(format!("{folder}/{file}{ext}"), &a.file);
             }
         }
@@ -547,7 +549,7 @@ async fn receipt_name(
     language: Language,
 ) -> Result<Option<(String, String)>, sqlx::Error> {
     let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT coalesce(r.date, date(r.created_at, 'unixepoch')), s.name, r.number
+        "SELECT coalesce(r.date, date(r.created_at, 'unixepoch')), substr(s.name, 1, 60), substr(r.number, 1, 40)
          FROM receipt r LEFT JOIN supplier s ON s.id = r.supplier_id WHERE r.id = ?",
     )
     .bind(id)

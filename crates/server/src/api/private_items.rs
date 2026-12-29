@@ -294,6 +294,7 @@ pub async fn delete_private_item(
         return Err(ApiError::new(ErrorCode::PrivateItemBooked));
     }
     crate::mirror::queue(&app, &mut tx, &subject(id)).await?;
+    attachments::record_cascade(&mut tx, auth.user.id, Parent::PrivateItem(id)).await?;
     sqlx::query("DELETE FROM private_item WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)

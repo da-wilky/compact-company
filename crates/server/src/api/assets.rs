@@ -552,6 +552,12 @@ pub async fn delete_asset(
         return Err(ApiError::new(ErrorCode::AssetBooked));
     }
     crate::mirror::queue(&app, &mut tx, &format!("asset:{id}")).await?;
+    super::attachments::record_cascade(
+        &mut tx,
+        auth.user.id,
+        super::attachments::Parent::Asset(id),
+    )
+    .await?;
     sqlx::query("DELETE FROM asset WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
