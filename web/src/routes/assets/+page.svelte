@@ -715,6 +715,7 @@
 	}
 	.assets li {
 		padding: 0.875rem 1rem;
+		min-width: 0;
 	}
 	.assets li.disposed {
 		opacity: 0.7;
@@ -727,8 +728,10 @@
 		margin-bottom: 0.5rem;
 	}
 	.head .push {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		margin-left: auto;
-		white-space: nowrap;
 	}
 	.facts {
 		display: grid;
