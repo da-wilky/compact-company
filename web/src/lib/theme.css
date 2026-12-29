@@ -208,6 +208,8 @@ select {
 		right 0.8125rem center;
 	background-size: 0.3125rem 0.3125rem;
 	background-repeat: no-repeat;
+}
+select:not(:disabled) {
 	cursor: pointer;
 }
 ::-webkit-calendar-picker-indicator {

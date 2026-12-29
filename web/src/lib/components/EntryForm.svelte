@@ -171,10 +171,10 @@
 		</Field>
 	</div>
 	{#if mode === 'entry'}
-		<Field label={t('time.date')}>
-			<input type="date" bind:value={date} required />
-		</Field>
-		<div class="span">
+		<div class="when">
+			<Field label={t('time.date')}>
+				<input type="date" bind:value={date} required />
+			</Field>
 			<Field label={t('time.from')} error={error?.fields?.started_at}>
 				<input type="time" bind:value={from} />
 			</Field>
@@ -204,9 +204,13 @@
 	.wide {
 		grid-column: 1 / -1;
 	}
-	.span {
+	.when {
+		grid-column: 1 / -1;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1rem 0.75rem;
+	}
+	.when > :global(:first-child) {
+		grid-column: 1 / -1;
 	}
 </style>
