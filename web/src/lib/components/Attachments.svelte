@@ -5,6 +5,7 @@
 	import { t } from '#lib/i18n.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import Field from './Field.svelte';
+	import FileInput from './FileInput.svelte';
 
 	type Attachment = Schemas['Attachment'];
 
@@ -30,7 +31,7 @@
 	const superseded = $derived(attachments.filter((a) => a.replaced_by != null));
 
 	let label = $state('');
-	let file = $state<File>();
+	let files = $state<FileList>();
 	let error = $state<ApiError>();
 	let listError = $state<string>();
 	let earlier = $state(false);
@@ -47,7 +48,7 @@
 
 	function close() {
 		label = '';
-		file = undefined;
+		files = undefined;
 		error = undefined;
 		adding = false;
 	}
@@ -55,7 +56,7 @@
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		const form = new FormData();
-		if (file) form.append('file', file);
+		if (files?.[0]) form.append('file', files[0]);
 		form.append('label', label);
 		error = await send(path, form);
 		if (!error) close();
@@ -164,11 +165,7 @@
 					<input bind:value={label} placeholder={t('attachments.label_hint')} />
 				</Field>
 				<Field label={t('attachments.file')} error={error?.fields?.file}>
-					<input
-						type="file"
-						accept={types}
-						onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0])}
-					/>
+					<FileInput accept={types} bind:files />
 				</Field>
 				<button class="primary">{t('attachments.add')}</button>
 				<button type="button" class="ghost" onclick={close}>{t('app.cancel')}</button>

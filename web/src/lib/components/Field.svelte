@@ -65,7 +65,7 @@
 	.error {
 		color: var(--danger);
 	}
-	.invalid :global(:is(input, textarea, select)) {
+	.invalid :global(:is(input, textarea, select, .picker)) {
 		border-color: var(--danger);
 	}
 	.group {
