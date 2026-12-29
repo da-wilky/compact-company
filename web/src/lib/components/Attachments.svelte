@@ -32,16 +32,24 @@
 	let label = $state('');
 	let file = $state<File>();
 	let error = $state<ApiError>();
+	let listError = $state<string>();
 	let earlier = $state(false);
 	let adding = $state(false);
 
 	async function send(target: string, form: FormData) {
 		const result = await upload<Attachment[]>('POST', target, form);
-		error = result.error;
-		if (!result.data) return false;
-		onchange(result.data);
-		toast(t('app.saved'));
-		return true;
+		if (result.data) {
+			onchange(result.data);
+			toast(t('app.saved'));
+		}
+		return result.error;
+	}
+
+	function close() {
+		label = '';
+		file = undefined;
+		error = undefined;
+		adding = false;
 	}
 
 	async function add(event: SubmitEvent) {
@@ -49,10 +57,8 @@
 		const form = new FormData();
 		if (file) form.append('file', file);
 		form.append('label', label);
-		if (!(await send(path, form))) return;
-		label = '';
-		file = undefined;
-		adding = false;
+		error = await send(path, form);
+		if (!error) close();
 	}
 
 	let replaceInput = $state<HTMLInputElement>();
@@ -73,14 +79,26 @@
 		if (!(await confirm(question))) return;
 		const form = new FormData();
 		form.append('file', chosen);
-		await send(`/api/attachments/${attachment.id}/replace`, form);
+		const failed = await send(`/api/attachments/${attachment.id}/replace`, form);
+		listError = failed && (failed.fields?.file ? `field.${failed.fields.file}` : failed.message);
+	}
+
+	function versions(attachment: Attachment) {
+		let count = 0;
+		for (let a = attachment; a.replaces != null; count++) {
+			const previous = attachments.find((b) => b.id === a.replaces);
+			if (!previous) break;
+			a = previous;
+		}
+		return count;
 	}
 
 	async function remove(attachment: Attachment) {
-		const question = { text: t('attachments.delete_confirm', { label: attachment.label }), action: t('app.delete'), danger: true };
-		if (!(await confirm(question))) return;
+		const count = versions(attachment);
+		const text = t(count ? 'attachments.delete_confirm_versions' : 'attachments.delete_confirm', { label: attachment.label, count });
+		if (!(await confirm({ text, action: t('app.delete'), danger: true }))) return;
 		const result = await call(api.DELETE('/api/attachments/{id}', { params: { path: { id: attachment.id } } }));
-		error = result.error;
+		listError = result.error?.message;
 		if (result.data) onchange(result.data);
 	}
 
@@ -153,13 +171,14 @@
 					/>
 				</Field>
 				<button class="primary">{t('attachments.add')}</button>
-				<button type="button" class="ghost" onclick={() => (adding = false)}>{t('app.cancel')}</button>
+				<button type="button" class="ghost" onclick={close}>{t('app.cancel')}</button>
 			</form>
 			<small class="muted">{t(booked ? 'attachments.booked_note' : 'attachments.note')}</small>
+			{#if error && !error.fields}<p class="alert" role="alert">{t(error.message)}</p>{/if}
 		{:else}
 			<div><button type="button" class="ghost" onclick={() => (adding = true)}>{t('attachments.add_more')}</button></div>
 		{/if}
-		{#if error && !error.fields}<p class="alert" role="alert">{t(error.message)}</p>{/if}
+		{#if listError}<p class="alert" role="alert">{t(listError)}</p>{/if}
 	{/if}
 </div>
 

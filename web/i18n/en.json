@@ -52,6 +52,7 @@
   "attachments.added": "added {date}",
   "attachments.booked_note": "Booked: attachments can still be added, and replaced by a new version, but not deleted; the old version stays.",
   "attachments.delete_confirm": "Delete “{label}”? Nothing of the record is booked yet.",
+  "attachments.delete_confirm_versions": "Delete “{label}” and its {count} earlier versions? Nothing of the record is booked yet.",
   "attachments.file": "File (PDF or photo)",
   "attachments.hide_earlier": "Hide earlier versions",
   "attachments.label": "Label",

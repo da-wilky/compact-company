@@ -370,6 +370,8 @@ async fn a_lifetime_vps_keeps_the_terms_its_useful_life_rests_on() {
         files[&format!("attachments/asset-{}/{terms}-agb.pdf", asset["id"])],
         b"%PDF-1.7 terms"
     );
+    let index: Value = serde_json::from_slice(&files["attachments/index.json"]).unwrap();
+    assert_eq!(index[0]["label"], "AGB des Anbieters");
     let retention = app.ok(&mut owner, "GET", "/api/retention", json!({})).await;
     let item = retention[0]["items"]
         .as_array()
@@ -458,5 +460,43 @@ async fn a_booked_receipt_takes_a_later_attachment_but_never_loses_one() {
             .iter()
             .any(|i| i["kind"] == "attachment"),
         "it counts in the year it was added"
+    );
+}
+
+#[tokio::test]
+async fn deleting_an_unbooked_record_logs_its_attachments() {
+    let app = start(Config::default()).await;
+    let mut owner = books(&app, last_year()).await;
+    let item = app
+        .ok(
+            &mut owner,
+            "POST",
+            "/api/private-items",
+            json!({ "name": "Monitor", "acquired": format!("{}-03-01", last_year()),
+                    "cost": 30_000, "life_years": 3 }),
+        )
+        .await;
+    let path = format!("/api/private-items/{}", item["id"]);
+    let (code, list) = attach(
+        &app,
+        &mut owner,
+        &format!("{path}/attachments"),
+        ("rechnung.pdf", b"%PDF-1.7 monitor"),
+        Some("Rechnung"),
+    )
+    .await;
+    assert_eq!(code, StatusCode::OK, "{list}");
+    let response = app
+        .as_browser(&mut owner, "DELETE", &path, json!(null))
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        audit_actions(&app, &format!("private_item:{}", item["id"])).await,
+        [
+            "private_item.create",
+            "attachment.add",
+            "attachment.delete",
+            "private_item.delete"
+        ]
     );
 }

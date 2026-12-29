@@ -52,6 +52,7 @@
   "attachments.added": "hinzugefügt am {date}",
   "attachments.booked_note": "Gebucht: Anhänge lassen sich weiter hinzufügen und durch eine neue Fassung ersetzen, aber nicht löschen; die alte Fassung bleibt erhalten.",
   "attachments.delete_confirm": "„{label}“ löschen? Vom Datensatz ist noch nichts gebucht.",
+  "attachments.delete_confirm_versions": "„{label}“ mit seinen {count} früheren Fassungen löschen? Vom Datensatz ist noch nichts gebucht.",
   "attachments.file": "Datei (PDF oder Foto)",
   "attachments.hide_earlier": "Frühere Fassungen ausblenden",
   "attachments.label": "Bezeichnung",

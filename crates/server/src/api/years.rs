@@ -354,11 +354,12 @@ async fn archive_files(
         files.push((format!("receipts/{id}-{name}"), stored(app, &file).await?));
     }
     // under their record; one added after its record's year goes into the year it was added
-    let attachments: Vec<(i64, String, Option<String>, String)> = sqlx::query_as(
-        "SELECT a.id, a.file, a.file_name, CASE
+    let attachments: Vec<ArchivedAttachment> = sqlx::query_as(
+        "SELECT a.id, a.file, a.file_name, a.label, date(a.added_at, 'unixepoch') AS added,
+           a.replaces, CASE
            WHEN a.receipt_id IS NOT NULL THEN 'receipt-' || a.receipt_id
            WHEN a.asset_id IS NOT NULL THEN 'asset-' || a.asset_id
-           ELSE 'private-item-' || a.private_item_id END
+           ELSE 'private-item-' || a.private_item_id END AS record
          FROM attachment a JOIN attachment_day d ON d.id = a.id
          WHERE d.day >= ?1 AND d.day <= ?2
            OR date(a.added_at, 'unixepoch') <= ?2 AND (
@@ -374,11 +375,20 @@ async fn archive_files(
     .bind(&to)
     .fetch_all(&mut *db)
     .await?;
-    for (id, file, name, record) in attachments {
-        let name = file_name(name.as_deref().unwrap_or("file"));
+    let mut index = Vec::new();
+    for a in attachments {
+        let name = file_name(a.file_name.as_deref().unwrap_or("file"));
+        let path = format!("attachments/{}/{}-{name}", a.record, a.id);
+        files.push((path.clone(), stored(app, &a.file).await?));
+        index.push(
+            serde_json::json!({ "id": a.id, "record": a.record, "label": a.label,
+            "file": path, "added": a.added, "replaces": a.replaces }),
+        );
+    }
+    if !index.is_empty() {
         files.push((
-            format!("attachments/{record}/{id}-{name}"),
-            stored(app, &file).await?,
+            "attachments/index.json".to_owned(),
+            serde_json::to_vec_pretty(&index).map_err(ApiError::internal)?,
         ));
     }
     let statements: Vec<(i64, String, Option<String>)> = sqlx::query_as(
@@ -425,6 +435,17 @@ async fn archive_files(
         format!("[{}]\n", entries.join(",\n")).into_bytes(),
     ));
     Ok(files)
+}
+
+#[derive(sqlx::FromRow)]
+struct ArchivedAttachment {
+    id: i64,
+    file: String,
+    file_name: Option<String>,
+    label: String,
+    added: String,
+    replaces: Option<i64>,
+    record: String,
 }
 
 #[derive(sqlx::FromRow)]

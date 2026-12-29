@@ -739,6 +739,12 @@ pub async fn delete_receipt(
     let mut tx = app.db.begin_with("BEGIN IMMEDIATE").await?;
     let before = draft(&mut tx, id).await?;
     crate::mirror::queue(&app, &mut tx, &format!("receipt:{id}")).await?;
+    super::attachments::record_cascade(
+        &mut tx,
+        auth.user.id,
+        super::attachments::Parent::Receipt(id),
+    )
+    .await?;
     sqlx::query("DELETE FROM receipt WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
